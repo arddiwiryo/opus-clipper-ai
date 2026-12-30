@@ -239,6 +239,49 @@
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkFaceBox" type="checkbox" class="accent-emerald-500" /><span class="text-slate-300">Debug Titik Wajah</span></label>
           </div>
         </div>
+
+        <!-- Logo / Watermark PNG Card -->
+        <div class="glass rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <i data-lucide="badge-check" class="w-4 h-4 text-sky-400"></i>
+              4. Logo / Watermark (PNG)
+            </h2>
+            <button id="btnRemoveLogo" class="hidden text-[11px] font-semibold text-rose-300 hover:text-rose-200 transition">Hapus Logo</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 items-center">
+            <label class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-xs font-semibold text-slate-200 cursor-pointer transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-sky-400"></i>
+              <span id="logoFileLabel" class="truncate">Upload Logo PNG</span>
+              <input id="logoInput" type="file" accept="image/png,image/*" class="hidden" />
+            </label>
+            <select id="logoPosSelect" class="bg-surface border border-line rounded-lg px-2.5 py-2 text-xs outline-none focus:border-purple-500">
+              <option value="top-left">Pojok Kiri Atas</option>
+              <option value="top-right" selected>Pojok Kanan Atas</option>
+              <option value="top-center">Tengah Atas</option>
+              <option value="bottom-left">Pojok Kiri Bawah</option>
+              <option value="bottom-right">Pojok Kanan Bawah</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 bg-surface/70 rounded-xl p-2.5 border border-line">
+            <div>
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-400">Ukuran Logo</span>
+                <span id="logoSizeVal" class="font-mono text-sky-300 font-semibold">96px</span>
+              </div>
+              <input id="logoSizeSlider" type="range" min="40" max="200" step="4" value="96" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-400">Transparansi</span>
+                <span id="logoOpacityVal" class="font-mono text-amber-300 font-semibold">95%</span>
+              </div>
+              <input id="logoOpacitySlider" type="range" min="20" max="100" step="5" value="95" class="w-full" />
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Right Preview -->
@@ -437,6 +480,10 @@
       trackerModeLabel: 'Menunggu video',
       nativeFaceDetector: null,
       prevFrameData: null,
+      logoImg: null,
+      logoPos: 'top-right',
+      logoSize: 96,
+      logoOpacity: 0.95,
     };
 
     try {
@@ -685,8 +732,8 @@
     }
 
     function drawHookBanner(relT, preset) {
-      if (!state.showHook || !state.hookTitle.trim() || relT > 3.2) return;
-      const alpha = relT > 2.7 ? Math.max(0, 1 - (relT - 2.7) / 0.5) : 1;
+      if (!state.showHook || !state.hookTitle.trim() || relT > 5.0) return;
+      const alpha = relT > 4.5 ? Math.max(0, 1 - (relT - 4.5) / 0.5) : 1;
       const W = canvas.width;
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -729,7 +776,19 @@
       for (let i = 0; i < state.words.length; i++) {
         if (absT >= state.words[i].start && absT <= state.words[i].end) { activeIdx = i; break; }
       }
-      if (activeIdx === -1) return;
+      // Toleransi jeda singkat antar kalimat agar subtitle tidak berkedip hilang
+      if (activeIdx === -1) {
+        for (let i = state.words.length - 1; i >= 0; i--) {
+          if (absT > state.words[i].end && absT - state.words[i].end <= 0.7) {
+            activeIdx = i;
+            break;
+          }
+        }
+      }
+      if (activeIdx === -1) {
+        if (!state.playing && absT <= state.words[0].start) activeIdx = 0;
+        else return;
+      }
 
       const chunkSize = 4;
       const cStart = Math.floor(activeIdx / chunkSize) * chunkSize;
@@ -767,6 +826,31 @@
       ctx.restore();
     }
 
+    function drawLogoOverlay() {
+      if (!state.logoImg) return;
+      const img = state.logoImg;
+      const W = canvas.width, H = canvas.height;
+      const pad = 26;
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const ratio = ih / iw;
+      const dw = state.logoSize;
+      const dh = dw * ratio;
+
+      let x = W - dw - pad;
+      let y = pad;
+      if (state.logoPos === 'top-left') { x = pad; y = pad; }
+      else if (state.logoPos === 'top-right') { x = W - dw - pad; y = pad; }
+      else if (state.logoPos === 'top-center') { x = (W - dw) / 2; y = 20; }
+      else if (state.logoPos === 'bottom-left') { x = pad; y = H - dh - 44; }
+      else if (state.logoPos === 'bottom-right') { x = W - dw - pad; y = H - dh - 44; }
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.2, Math.min(1, state.logoOpacity));
+      ctx.drawImage(img, x, y, dw, dh);
+      ctx.restore();
+    }
+
     function drawProgressBar(relT, clipDur, preset) {
       if (!state.showProgress) return;
       const W = canvas.width, H = canvas.height;
@@ -787,6 +871,7 @@
       drawIllustrationCard(relT, clipDur, preset);
       drawHookBanner(relT, preset);
       drawKaraokeSubtitles(state.currentTime, preset);
+      drawLogoOverlay();
       drawProgressBar(relT, clipDur, preset);
 
       document.getElementById('timeReadout').textContent = `${fmtTime(relT)} / ${fmtTime(clipDur)}`;
@@ -1208,8 +1293,11 @@ ${compactTranscript}`;
         state.prevFrameData = null;
         document.getElementById('sourceBadge').textContent = `${fmtTime(state.duration)} • ${sizeMb}MB`;
         document.getElementById('sourceBadge').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        state.words = state.srtCues.length
+          ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd)
+          : tokenizeScript(document.getElementById('scriptInput').value || DEMO_SCRIPT, state.trimStart, state.trimEnd);
         syncTrimBounds(); syncPlayIcon();
-        setGlobalProgress(true, 100, 'Video berhasil dimuat (100%)!', `Durasi ${fmtTime(state.duration)}. Klik "Pecah Jadi Banyak Klip AI" atau import file .SRT terlebih dahulu.`);
+        setGlobalProgress(true, 100, 'Video berhasil dimuat (100%)!', `Durasi ${fmtTime(state.duration)}. Subtitle & hook siap — import file .SRT agar teks 100% sesuai pembicara.`);
         setTimeout(() => setGlobalProgress(false), 3200);
         showToast(`Video ${fmtTime(state.duration)} siap diproses!`, 'success');
       };
@@ -1298,6 +1386,37 @@ ${compactTranscript}`;
     document.getElementById('chkIll').addEventListener('change', e => state.showIll = e.target.checked);
     document.getElementById('chkProgress').addEventListener('change', e => state.showProgress = e.target.checked);
     document.getElementById('chkFaceBox').addEventListener('change', e => state.showFaceBox = e.target.checked);
+
+    document.getElementById('logoInput').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const img = new Image();
+      img.onload = () => {
+        state.logoImg = img;
+        document.getElementById('logoFileLabel').textContent = f.name.slice(0, 18);
+        document.getElementById('btnRemoveLogo').classList.remove('hidden');
+        showToast(`Logo "${f.name}" berhasil ditambahkan ke video!`, 'success');
+      };
+      img.onerror = () => showToast('Gagal membaca file gambar logo.', 'error');
+      img.src = URL.createObjectURL(f);
+    });
+    document.getElementById('btnRemoveLogo').addEventListener('click', () => {
+      state.logoImg = null;
+      document.getElementById('logoInput').value = '';
+      document.getElementById('logoFileLabel').textContent = 'Upload Logo PNG';
+      document.getElementById('btnRemoveLogo').classList.add('hidden');
+      showToast('Logo dihapus dari video.', 'info');
+    });
+    document.getElementById('logoPosSelect').addEventListener('change', e => state.logoPos = e.target.value);
+    document.getElementById('logoSizeSlider').addEventListener('input', e => {
+      state.logoSize = Number(e.target.value);
+      document.getElementById('logoSizeVal').textContent = `${state.logoSize}px`;
+    });
+    document.getElementById('logoOpacitySlider').addEventListener('input', e => {
+      const pct = Number(e.target.value);
+      state.logoOpacity = pct / 100;
+      document.getElementById('logoOpacityVal').textContent = `${pct}%`;
+    });
 
     document.getElementById('btnPlayPause').addEventListener('click', togglePlay);
     document.getElementById('btnRestart').addEventListener('click', () => {
