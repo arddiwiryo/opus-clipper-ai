@@ -155,6 +155,10 @@
 
           <textarea id="scriptInput" rows="3" placeholder="Teks subtitle untuk klip aktif (otomatis terisi saat kamu import .SRT/.VTT atau pilih klip)..." class="w-full rounded-xl bg-surface border border-line focus:border-purple-500 outline-none p-2.5 text-xs text-slate-100 leading-relaxed resize-none"></textarea>
 
+          <button id="btnAutoTranscribeAI" class="w-full py-2 px-3 rounded-lg grad-btn text-xs font-bold text-white transition flex items-center justify-center gap-1.5 shadow-lg shadow-purple-500/20">
+            <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+            Auto-Transkrip Suara AI (Tanpa .SRT)
+          </button>
           <div class="grid grid-cols-2 gap-2">
             <button id="btnAutoTiming" class="py-1.5 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-200 transition">
               Sinkron Teks ke Klip
@@ -164,6 +168,10 @@
               Hook & Caption AI
             </button>
           </div>
+          <button id="btnLiveSpeech" class="w-full py-1.5 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-300 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span id="liveSpeechLabel">Transkrip Live (Chrome Mic — Gratis)</span>
+          </button>
         </div>
 
         <!-- Framing & Face Follow + Subtitle Style -->
@@ -484,6 +492,9 @@
       logoPos: 'top-right',
       logoSize: 96,
       logoOpacity: 0.95,
+      activeFile: null,
+      speechRec: null,
+      isListening: false,
     };
 
     try {
@@ -997,6 +1008,203 @@
       }
     }
 
+    function audioBufferToWavBlob(audioBuffer, startSec, endSec) {
+      const targetSr = 16000;
+      const srcSr = audioBuffer.sampleRate;
+      const startSample = Math.max(0, Math.floor(startSec * srcSr));
+      const endSample = Math.min(audioBuffer.length, Math.floor(endSec * srcSr));
+      const srcLen = Math.max(1, endSample - startSample);
+      const outLen = Math.max(1, Math.floor((srcLen / srcSr) * targetSr));
+      const ch0 = audioBuffer.getChannelData(0);
+      const pcm = new Int16Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const srcIdx = Math.min(audioBuffer.length - 1, startSample + Math.floor(i * (srcSr / targetSr)));
+        const v = Math.max(-1, Math.min(1, ch0[srcIdx] || 0));
+        pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+      }
+      const buffer = new ArrayBuffer(44 + pcm.byteLength);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + pcm.byteLength, true);
+      writeStr(8, 'WAVE'); writeStr(12, 'fmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, targetSr, true); view.setUint32(28, targetSr * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, pcm.byteLength, true);
+      new Uint8Array(buffer, 44).set(new Uint8Array(pcm.buffer));
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).split(',')[1] || '');
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      });
+    }
+
+    async function extractClipAudioBlob(startSec, endSec) {
+      // File <= 150MB: decode & potong cepat ke WAV mono 16kHz (~1MB per 30s)
+      if (state.activeFile && state.activeFile.size <= 150 * 1024 * 1024) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const arrBuf = await state.activeFile.arrayBuffer();
+          const actx = new AudioCtx();
+          const decoded = await actx.decodeAudioData(arrBuf);
+          const wav = audioBufferToWavBlob(decoded, startSec, endSec);
+          try { actx.close(); } catch {}
+          return { blob: wav, mimeType: 'audio/wav' };
+        }
+      }
+      // File besar (misalnya video 2 jam): rekam audio klip saja dari videoEl.captureStream()
+      const stream = videoEl.captureStream ? videoEl.captureStream() : (videoEl.mozCaptureStream ? videoEl.mozCaptureStream() : null);
+      if (!stream || !stream.getAudioTracks().length) {
+        throw new Error('Browser tidak bisa mengekstrak track audio dari video ini.');
+      }
+      const audioStream = new MediaStream(stream.getAudioTracks());
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+      return new Promise((resolve, reject) => {
+        const chunks = [];
+        const rec = new MediaRecorder(audioStream, { mimeType: mime });
+        rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        rec.onstop = () => {
+          videoEl.pause();
+          resolve({ blob: new Blob(chunks, { type: 'audio/webm' }), mimeType: 'audio/webm' });
+        };
+        rec.onerror = reject;
+        videoEl.currentTime = startSec;
+        videoEl.play().catch(() => {});
+        rec.start(250);
+        const durMs = Math.min(90000, Math.max(2000, (endSec - startSec) * 1000));
+        setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, durMs);
+      });
+    }
+
+    async function autoTranscribeWithGemini() {
+      const apiKey = getActiveApiKey();
+      if (!apiKey) {
+        switchTab('settings');
+        showToast('Masukkan Gemini API Key dulu di tab AI Key untuk Auto-Transkrip tanpa .SRT.', 'info');
+        return;
+      }
+      if (state.mode !== 'video') {
+        showToast('Upload video lokal dulu sebelum menjalankan Auto-Transkrip AI.', 'error');
+        return;
+      }
+      const clipStart = state.trimStart;
+      const clipEnd = Math.min(state.trimEnd, clipStart + 90);
+      const clipDur = Math.max(1, clipEnd - clipStart);
+
+      try {
+        setGlobalProgress(true, 18, 'Mengekstrak audio klip aktif...', `Rentang ${fmtTime(clipStart)} – ${fmtTime(clipEnd)} (${clipDur.toFixed(0)} dtk)`);
+        const { blob, mimeType } = await extractClipAudioBlob(clipStart, clipEnd);
+        setGlobalProgress(true, 55, 'Mengirim audio ke Gemini AI (gemini-3.5-flash-lite)...', `Ukuran audio ringan: ${(blob.size / 1024).toFixed(0)} KB`);
+
+        const b64 = await blobToBase64(blob);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const prompt = `Transkripsikan audio ini secara AKURAT dalam Bahasa Indonesia dengan timestamp relatif (0 sampai ${clipDur.toFixed(1)} detik).
+Sekaligus buat judul hook viral, kata kunci ilustrasi, dan caption.
+Kembalikan HANYA JSON valid:
+{"hook":"JUDUL HOOK MAKS 6 KATA","keyword":"KATA KUNCI MAKS 3 KATA","caption":"Caption pendek + 3 hashtag","segments":[{"start":0.0,"end":3.2,"text":"kalimat pertama"},{"start":3.2,"end":6.5,"text":"kalimat kedua"}]}`;
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: b64 } }
+              ]
+            }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try { const ej = await res.json(); if (ej?.error?.message) detail = `${ej.error.message} (HTTP ${res.status})`; } catch {}
+          throw new Error(detail);
+        }
+
+        const data = await res.json();
+        const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+        const parsed = JSON.parse(raw);
+
+        const segs = Array.isArray(parsed.segments) ? parsed.segments : [];
+        if (segs.length) {
+          const newCues = segs.map(seg => ({
+            start: clipStart + Math.max(0, Number(seg.start) || 0),
+            end: clipStart + Math.min(clipDur, Math.max((Number(seg.start) || 0) + 0.5, Number(seg.end) || clipDur)),
+            text: String(seg.text || '').trim()
+          })).filter(c => c.text);
+
+          // Gabungkan ke daftar cue global tanpa menimpa rentang lain
+          state.srtCues = state.srtCues.filter(c => c.end < clipStart || c.start > clipEnd).concat(newCues).sort((a, b) => a.start - b.start);
+          state.words = buildWordsFromCues(newCues, clipStart, clipEnd);
+          document.getElementById('scriptInput').value = newCues.map(c => c.text).join(' ');
+          document.getElementById('srtStatus').innerHTML = `<span class="text-emerald-300 font-semibold">Transkrip AI selesai otomatis (${newCues.length} kalimat akurat — tanpa .SRT).</span>`;
+        }
+        if (parsed.hook) { state.hookTitle = parsed.hook; document.getElementById('hookTitleInput').value = parsed.hook; }
+        if (parsed.keyword) { state.illKeyword = parsed.keyword; document.getElementById('illKeywordInput').value = parsed.keyword; }
+        if (parsed.caption) copyToClipboard(parsed.caption);
+
+        setGlobalProgress(true, 100, 'Auto-Transkrip & Hook AI selesai!', 'Tekan Play untuk melihat subtitle otomatis tersinkron dengan suara asli.');
+        setTimeout(() => setGlobalProgress(false), 2800);
+        showToast('Subtitle & hook otomatis berhasil dibuat dari audio!', 'success');
+      } catch (err) {
+        setGlobalProgress(false);
+        showToast(`Gagal Auto-Transkrip AI: ${err.message}`, 'error');
+      }
+    }
+
+    function toggleLiveSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Browser ini belum mendukung SpeechRecognition. Gunakan Chrome/Edge atau tombol Auto-Transkrip AI.', 'error');
+        return;
+      }
+      if (state.isListening && state.speechRec) {
+        state.isListening = false;
+        try { state.speechRec.stop(); } catch {}
+        document.getElementById('liveSpeechLabel').textContent = 'Transkrip Live (Chrome Mic — Gratis)';
+        showToast('Transkrip live dihentikan.', 'info');
+        return;
+      }
+      const rec = new SR();
+      rec.lang = 'id-ID';
+      rec.continuous = true;
+      rec.interimResults = false;
+      state.speechRec = rec;
+      state.isListening = true;
+      document.getElementById('liveSpeechLabel').textContent = 'Mendengarkan... (Klik untuk Stop)';
+
+      rec.onresult = (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          if (event.results[i].isFinal) {
+            const text = event.results[i][0].transcript.trim();
+            if (!text) continue;
+            const tNow = state.currentTime;
+            state.srtCues.push({ start: Math.max(0, tNow - 2.5), end: tNow + 0.5, text });
+            document.getElementById('scriptInput').value = (document.getElementById('scriptInput').value + ' ' + text).trim();
+            state.words = buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd);
+          }
+        }
+      };
+      rec.onend = () => {
+        state.isListening = false;
+        document.getElementById('liveSpeechLabel').textContent = 'Transkrip Live (Chrome Mic — Gratis)';
+      };
+      try {
+        rec.start();
+        showToast('Mulai mendengarkan audio (Bahasa Indonesia)... putar videomu atau bicara ke mic.', 'info');
+      } catch (e) {
+        state.isListening = false;
+        showToast(`Gagal memulai mic: ${e.message}`, 'error');
+      }
+    }
+
     async function generateHookCaptionAI() {
       const apiKey = getActiveApiKey();
       const script = document.getElementById('scriptInput').value.trim();
@@ -1285,6 +1493,7 @@ ${compactTranscript}`;
       videoEl.src = url;
       videoEl.onloadedmetadata = async () => {
         state.mode = 'video';
+        state.activeFile = file;
         state.duration = Math.max(1, videoEl.duration || 12);
         state.trimStart = 0;
         state.trimEnd = Math.min(state.duration, 45);
@@ -1361,6 +1570,8 @@ ${compactTranscript}`;
         : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
       showToast(`${state.words.length} kata disinkronkan!`, 'success');
     });
+    document.getElementById('btnAutoTranscribeAI').addEventListener('click', autoTranscribeWithGemini);
+    document.getElementById('btnLiveSpeech').addEventListener('click', toggleLiveSpeech);
     document.getElementById('btnGeminiTranscribe').addEventListener('click', generateHookCaptionAI);
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
