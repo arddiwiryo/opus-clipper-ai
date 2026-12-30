@@ -168,10 +168,16 @@
               Hook & Caption AI
             </button>
           </div>
-          <button id="btnLiveSpeech" class="w-full py-1.5 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-300 transition flex items-center justify-center gap-1.5">
-            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
-            <span id="liveSpeechLabel">Transkrip Live (Chrome Mic — Gratis)</span>
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnLiveSpeech" class="py-1.5 px-2 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-300 transition flex items-center justify-center gap-1">
+              <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span id="liveSpeechLabel">Mic Live</span>
+            </button>
+            <button id="btnDownloadSRT" class="py-1.5 px-2 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-amber-300 transition flex items-center justify-center gap-1">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+              Unduh .SRT
+            </button>
+          </div>
         </div>
 
         <!-- Framing & Face Follow + Subtitle Style -->
@@ -245,6 +251,7 @@
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkIll" type="checkbox" checked class="accent-purple-500" /><span class="text-slate-300">Kartu Ilustrasi</span></label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkProgress" type="checkbox" checked class="accent-purple-500" /><span class="text-slate-300">Progress Bar</span></label>
             <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkFaceBox" type="checkbox" class="accent-emerald-500" /><span class="text-slate-300">Debug Titik Wajah</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkSafeZone" type="checkbox" class="accent-sky-500" /><span class="text-slate-300">Batas Aman Reels</span></label>
           </div>
         </div>
 
@@ -305,6 +312,12 @@
 
           <div class="relative rounded-2xl overflow-hidden border border-line bg-black shadow-2xl shadow-black/60 w-full max-w-[300px] aspect-[9/16]">
             <canvas id="previewCanvas" width="540" height="960" class="w-full h-full block"></canvas>
+            <!-- Preview-only Safe Zone Overlay (tidak ikut tercetak ke MP4) -->
+            <div id="safeZoneOverlay" class="hidden absolute inset-0 pointer-events-none">
+              <div class="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-sky-400/70 bg-sky-500/10 flex items-end justify-center pb-0.5 text-[9px] text-sky-200 font-semibold">AREA ATAS REELS/TIKTOK</div>
+              <div class="absolute right-0 top-[38%] bottom-[16%] w-[16%] border-l border-dashed border-rose-400/70 bg-rose-500/10 flex items-center justify-center text-[8px] text-rose-200 font-semibold [writing-mode:vertical-rl]">IKON LIKE/SHARE</div>
+              <div class="absolute inset-x-0 bottom-0 h-[15%] border-t border-dashed border-amber-400/70 bg-amber-500/10 flex items-start justify-center pt-0.5 text-[9px] text-amber-200 font-semibold">AREA CAPTION BAWAH</div>
+            </div>
             <div id="exportOverlay" class="hidden absolute inset-0 bg-obsidian/85 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
               <i data-lucide="loader-2" class="w-8 h-8 text-purple-400 animate-spin mb-2"></i>
               <div class="text-sm font-bold">Merender Klip MP4...</div>
@@ -313,6 +326,7 @@
                 <div id="exportBar" class="h-full grad-btn w-0 transition-all duration-150"></div>
               </div>
               <p class="text-[11px] text-slate-400 mt-2">Kamera mengikuti wajah, membakar subtitle & audio asli.</p>
+              <button id="btnCancelExport" class="mt-4 py-1.5 px-4 rounded-lg bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/50 text-xs font-bold text-rose-200 transition">Batal Export</button>
             </div>
           </div>
 
@@ -516,6 +530,9 @@
       isExporting: false,
       exportStart: 0,
       exportEnd: 0,
+      cancelExportFlag: false,
+      activeClipId: null,
+      exportedClipIds: new Set(),
       lastTick: 0,
       rafId: null,
       activeVideoUrl: null,
@@ -1460,7 +1477,7 @@ ${compactTranscript}`;
         <article class="glass rounded-2xl p-4 flex flex-col gap-2 border border-line hover:border-purple-500/50 transition">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>
+              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>${state.exportedClipIds.has(c.id) ? ' <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 mb-1">✓ Sudah Export</span>' : ''}
               <h3 class="text-sm font-bold leading-snug line-clamp-2">${c.title}</h3>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0">${c.score}/10</span>
@@ -1477,6 +1494,7 @@ ${compactTranscript}`;
       `).join('');
 
       const applyClip = (clip) => {
+        state.activeClipId = clip.id;
         state.trimStart = clip.start;
         state.trimEnd = clip.end;
         state.currentTime = clip.start;
@@ -1579,12 +1597,32 @@ ${compactTranscript}`;
 
         recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
         recorder.onstop = () => {
+          if (state.cancelExportFlag) {
+            state.cancelExportFlag = false;
+            document.getElementById('exportOverlay').classList.add('hidden');
+            document.getElementById('btnExport').disabled = false;
+            state.isExporting = false; state.playing = false;
+            if (state.mode === 'video') videoEl.pause();
+            syncPlayIcon();
+            showToast('Export dibatalkan.', 'info');
+            return;
+          }
+          if (state.activeClipId != null) {
+            state.exportedClipIds.add(state.activeClipId);
+            renderClipsGrid();
+          }
           const blob = new Blob(recordedChunks, { type: finalType });
           const dl = document.getElementById('downloadLink');
           dl.href = URL.createObjectURL(blob);
+          const rawHook = (document.getElementById('hookTitleInput')?.value || state.hookTitle || '').trim();
+          const safeName = rawHook
+            .replace(/[^a-zA-Z0-9\u00C0-\u024F\s_-]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 70);
           const tagStart = fmtTime(targetStart).replace(/[:.]/g, '-');
           const tagEnd = fmtTime(targetEnd).replace(/[:.]/g, '-');
-          dl.download = `opus-klip-${tagStart}_${tagEnd}.${finalExt}`;
+          dl.download = safeName ? `${safeName}.${finalExt}` : `opus-klip-${tagStart}_${tagEnd}.${finalExt}`;
           dl.classList.remove('hidden'); dl.classList.add('flex');
           document.getElementById('exportOverlay').classList.add('hidden');
           document.getElementById('btnExport').disabled = false;
@@ -1922,7 +1960,127 @@ ${compactTranscript}`;
       showToast('API Key dihapus.', 'info');
     });
 
+    // Auto-Save Brand & Editing Preferences
+    function savePrefs() {
+      const prefs = {
+        preset: state.preset,
+        framing: state.framing,
+        subPos: state.subPos,
+        faceZoom: state.faceZoom,
+        logoPos: state.logoPos,
+        logoSize: state.logoSize,
+        logoOpacity: state.logoOpacity,
+        showHook: state.showHook,
+        showIll: state.showIll,
+        showProgress: state.showProgress,
+        clipCount: document.getElementById('clipCountSelect')?.value || '30',
+        clipLen: document.getElementById('clipLenSelect')?.value || '45',
+      };
+      safeSet('opus_prefs_v2', JSON.stringify(prefs));
+    }
+
+    function loadPrefs() {
+      try {
+        const raw = safeGet('opus_prefs_v2');
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.preset && PRESETS[p.preset]) {
+          state.preset = p.preset;
+          document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('preset-active', b.dataset.preset === p.preset));
+        }
+        if (p.framing) { state.framing = p.framing; document.getElementById('framingSelect').value = p.framing; }
+        if (p.subPos) { state.subPos = p.subPos; document.getElementById('subPosSelect').value = p.subPos; }
+        if (typeof p.faceZoom === 'number') {
+          state.faceZoom = p.faceZoom;
+          document.getElementById('faceZoomSlider').value = p.faceZoom;
+          document.getElementById('zoomVal').textContent = `${p.faceZoom.toFixed(2)}×`;
+        }
+        if (p.logoPos) { state.logoPos = p.logoPos; document.getElementById('logoPosSelect').value = p.logoPos; }
+        if (typeof p.logoSize === 'number') {
+          state.logoSize = p.logoSize;
+          document.getElementById('logoSizeSlider').value = p.logoSize;
+          document.getElementById('logoSizeVal').textContent = `${p.logoSize}px`;
+        }
+        if (typeof p.logoOpacity === 'number') {
+          state.logoOpacity = p.logoOpacity;
+          const opPct = Math.round(p.logoOpacity * 100);
+          document.getElementById('logoOpacitySlider').value = opPct;
+          document.getElementById('logoOpacityVal').textContent = `${opPct}%`;
+        }
+        if (typeof p.showHook === 'boolean') { state.showHook = p.showHook; document.getElementById('chkHook').checked = p.showHook; }
+        if (typeof p.showIll === 'boolean') { state.showIll = p.showIll; document.getElementById('chkIll').checked = p.showIll; }
+        if (typeof p.showProgress === 'boolean') { state.showProgress = p.showProgress; document.getElementById('chkProgress').checked = p.showProgress; }
+        if (p.clipCount) document.getElementById('clipCountSelect').value = p.clipCount;
+        if (p.clipLen) document.getElementById('clipLenSelect').value = p.clipLen;
+      } catch {}
+    }
+
+    ['framingSelect','subPosSelect','faceZoomSlider','logoPosSelect','logoSizeSlider','logoOpacitySlider','chkHook','chkIll','chkProgress','clipCountSelect','clipLenSelect'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', savePrefs);
+    });
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', savePrefs));
+
+    // Safe Zone preview toggle
+    document.getElementById('chkSafeZone').addEventListener('change', e => {
+      document.getElementById('safeZoneOverlay').classList.toggle('hidden', !e.target.checked);
+    });
+
+    // Cancel Export
+    document.getElementById('btnCancelExport').addEventListener('click', () => {
+      state.cancelExportFlag = true;
+      finishExport();
+    });
+
+    // Export .SRT from active clip cues
+    function toSrtTimestamp(sec) {
+      sec = Math.max(0, Number(sec) || 0);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const ms = Math.floor((sec % 1) * 1000);
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')},${String(ms).padStart(3,'0')}`;
+    }
+    document.getElementById('btnDownloadSRT').addEventListener('click', () => {
+      const cues = state.srtCues.filter(c => c.end >= state.trimStart && c.start <= state.trimEnd);
+      if (!cues.length) {
+        showToast('Belum ada transkrip SRT — jalankan Auto-Transkrip AI atau Import .SRT dulu.', 'info');
+        return;
+      }
+      const srtBody = cues.map((c, idx) => {
+        const relS = Math.max(0, c.start - state.trimStart);
+        const relE = Math.max(relS + 0.3, Math.min(state.trimEnd - state.trimStart, c.end - state.trimStart));
+        return `${idx + 1}\n${toSrtTimestamp(relS)} --> ${toSrtTimestamp(relE)}\n${c.text}`;
+      }).join('\n\n');
+      const blob = new Blob([srtBody], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const safe = (document.getElementById('hookTitleInput')?.value || 'subtitle-klip').replace(/[^a-zA-Z0-9\s_-]/g, '').trim().slice(0, 60) || 'subtitle-klip';
+      a.download = `${safe}.srt`;
+      a.click();
+      showToast(`File ${safe}.srt berhasil diunduh!`, 'success');
+    });
+
+    // Keyboard Shortcuts (Spasi = Play/Pause, ←/→ = ±1s, I = Mulai, O = Selesai)
+    document.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); seekTo(state.currentTime - 1); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); seekTo(state.currentTime + 1); }
+      else if (e.key === 'i' || e.key === 'I') {
+        state.trimStart = Math.min(state.trimEnd - 1, state.currentTime);
+        refreshClipWords(); updateTimelineUI();
+        showToast(`Mulai klip di ${fmtTime(state.trimStart)}`, 'info');
+      } else if (e.key === 'o' || e.key === 'O') {
+        state.trimEnd = Math.max(state.trimStart + 1, state.currentTime);
+        refreshClipWords(); updateTimelineUI();
+        showToast(`Selesai klip di ${fmtTime(state.trimEnd)}`, 'info');
+      }
+    });
+
     // Boot
+    loadPrefs();
     document.getElementById('scriptInput').value = DEMO_SCRIPT;
     state.words = tokenizeScript(DEMO_SCRIPT, 0, 12);
     syncTrimBounds();
