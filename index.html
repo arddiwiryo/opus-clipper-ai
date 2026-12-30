@@ -552,9 +552,15 @@
         if (!tokens.length) continue;
         const s = Math.max(clipStart, c.start);
         const e = Math.min(clipEnd, c.end);
-        const step = Math.max(0.08, (e - s) / tokens.length);
+        const totalDur = Math.max(0.15, e - s);
+        // Bobot durasi per kata berdasarkan panjang huruf + jeda tanda baca agar lebih sinkron dengan ucapan asli
+        const weights = tokens.map(w => Math.max(2, w.replace(/[^a-zA-Z0-9]/g, '').length) + (/[,.?!;:]/.test(w) ? 2.5 : 0));
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        let cursor = s;
         tokens.forEach((w, i) => {
-          words.push({ word: w, start: s + i * step, end: s + (i + 1) * step });
+          const wDur = (weights[i] / totalW) * totalDur;
+          words.push({ word: w, start: cursor, end: cursor + wDur });
+          cursor += wDur;
         });
       }
       return words;
@@ -1103,7 +1109,7 @@
 
         const b64 = await blobToBase64(blob);
         const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const prompt = `Transkripsikan audio ini secara AKURAT dalam Bahasa Indonesia dengan timestamp relatif (0 sampai ${clipDur.toFixed(1)} detik).
+        const prompt = `Dengarkan audio ini dengan teliti dan transkripsikan kata demi kata secara AKURAT dalam Bahasa Indonesia. Pecah menjadi segmen PENDEK (maksimal 2-3 detik atau 4-6 kata per segmen) dengan timestamp relatif yang presisi (0 sampai ${clipDur.toFixed(1)} detik).
 Sekaligus buat judul hook viral, kata kunci ilustrasi, dan caption.
 Kembalikan HANYA JSON valid:
 {"hook":"JUDUL HOOK MAKS 6 KATA","keyword":"KATA KUNCI MAKS 3 KATA","caption":"Caption pendek + 3 hashtag","segments":[{"start":0.0,"end":3.2,"text":"kalimat pertama"},{"start":3.2,"end":6.5,"text":"kalimat kedua"}]}`;
@@ -1502,9 +1508,14 @@ ${compactTranscript}`;
         state.prevFrameData = null;
         document.getElementById('sourceBadge').textContent = `${fmtTime(state.duration)} • ${sizeMb}MB`;
         document.getElementById('sourceBadge').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-        state.words = state.srtCues.length
-          ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd)
-          : tokenizeScript(document.getElementById('scriptInput').value || DEMO_SCRIPT, state.trimStart, state.trimEnd);
+        if (state.srtCues.length) {
+          state.words = buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd);
+          document.getElementById('scriptInput').value = state.srtCues.filter(q => q.end >= state.trimStart && q.start <= state.trimEnd).map(q => q.text).join(' ');
+        } else {
+          state.words = [];
+          document.getElementById('scriptInput').value = '';
+          document.getElementById('srtStatus').innerHTML = '<span class="text-amber-300 font-semibold">Video siap — klik <strong>Auto-Transkrip Suara AI (Tanpa .SRT)</strong> atau <strong>Import .SRT</strong> agar teks sesuai ucapan pembicara.</span>';
+        }
         syncTrimBounds(); syncPlayIcon();
         setGlobalProgress(true, 100, 'Video berhasil dimuat (100%)!', `Durasi ${fmtTime(state.duration)}. Subtitle & hook siap — import file .SRT agar teks 100% sesuai pembicara.`);
         setTimeout(() => setGlobalProgress(false), 3200);
