@@ -316,32 +316,71 @@
             </div>
           </div>
 
-          <div class="w-full max-w-[440px] mt-4 space-y-3">
-            <div class="flex items-center gap-2.5">
+          <div class="w-full max-w-[490px] mt-4 space-y-3">
+            <!-- Transport + Mode Zoom Timeline -->
+            <div class="flex items-center gap-2">
               <button id="btnPlayPause" class="w-10 h-10 rounded-xl grad-btn flex items-center justify-center text-white shrink-0 transition shadow-lg shadow-purple-500/20">
                 <i id="playIcon" data-lucide="play" class="w-4 h-4 fill-white"></i>
               </button>
-              <input id="seekSlider" type="range" min="0" max="12" step="0.05" value="0" class="flex-1" />
-              <button id="btnRestart" class="w-10 h-10 rounded-xl bg-surface hover:bg-panel border border-line flex items-center justify-center text-slate-300 shrink-0 transition" title="Ulang dari awal klip">
+              <button id="btnRestart" class="w-9 h-9 rounded-xl bg-surface hover:bg-panel border border-line flex items-center justify-center text-slate-300 shrink-0 transition" title="Ulang dari awal klip">
                 <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
               </button>
+              <div class="flex-1 text-center">
+                <div id="liveScrubTime" class="text-xs font-mono font-bold text-white">00:00.0</div>
+                <div id="clipDurBadge" class="text-[10px] font-mono text-amber-400">Durasi Klip: 00:12.0</div>
+              </div>
+              <div class="flex bg-surface p-0.5 rounded-lg border border-line shrink-0">
+                <button id="btnZoomClip" class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-purple-600 text-white transition">Zoom Klip</button>
+                <button id="btnZoomFull" class="px-2.5 py-1 rounded-md text-[10px] font-bold text-slate-400 hover:text-white transition">Full Video</button>
+              </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 bg-surface/80 rounded-xl p-3 border border-line">
-              <div>
-                <div class="flex justify-between text-[11px] mb-1">
-                  <span class="text-slate-400">Mulai Klip</span>
-                  <span id="trimStartLabel" class="font-mono text-purple-300 font-semibold">0.0s</span>
+            <!-- Instagram Edits–style Interactive Timeline Trimmer -->
+            <div class="bg-surface/90 rounded-2xl p-3 border border-line select-none space-y-2">
+              <div id="timelineRuler" class="flex justify-between text-[10px] font-mono text-slate-400 px-1"></div>
+
+              <div id="igTimeline" class="relative h-14 rounded-xl bg-[#0c0f18] border border-line overflow-visible touch-none cursor-pointer">
+                <!-- Decorative filmstrip bars -->
+                <div id="filmBars" class="absolute inset-0 flex items-center justify-between px-1 opacity-25 pointer-events-none overflow-hidden rounded-xl"></div>
+
+                <!-- Selected clip range window (draggable to move entire clip!) -->
+                <div id="trimWindow" class="absolute top-0 bottom-0 bg-purple-500/20 border-y-2 border-amber-400 cursor-grab active:cursor-grabbing" style="left:0%; width:100%;">
+                  <!-- Floating tooltip when dragging -->
+                  <div id="trimTooltip" class="hidden absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-mono font-extrabold whitespace-nowrap shadow-lg pointer-events-none">00:00.0</div>
                 </div>
-                <input id="trimStart" type="range" min="0" max="11" step="0.1" value="0" class="w-full" />
-              </div>
-              <div>
-                <div class="flex justify-between text-[11px] mb-1">
-                  <span class="text-slate-400">Selesai Klip</span>
-                  <span id="trimEndLabel" class="font-mono text-amber-300 font-semibold">12.0s</span>
+
+                <!-- Left Handle (Mulai Klip) -->
+                <div id="handleStart" class="absolute top-0 bottom-0 w-3.5 -ml-1.5 bg-amber-400 rounded-l-lg cursor-ew-resize flex items-center justify-center shadow-lg z-20 hover:bg-amber-300" style="left:0%;">
+                  <div class="w-0.5 h-6 bg-slate-900/70 rounded-full"></div>
                 </div>
-                <input id="trimEnd" type="range" min="1" max="12" step="0.1" value="12" class="w-full" />
+
+                <!-- Right Handle (Selesai Klip) -->
+                <div id="handleEnd" class="absolute top-0 bottom-0 w-3.5 -ml-1.5 bg-amber-400 rounded-r-lg cursor-ew-resize flex items-center justify-center shadow-lg z-20 hover:bg-amber-300" style="left:100%;">
+                  <div class="w-0.5 h-6 bg-slate-900/70 rounded-full"></div>
+                </div>
+
+                <!-- White Playhead Line (Real-time scrub) -->
+                <div id="playheadLine" class="absolute -top-1 -bottom-1 w-0.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] z-30 pointer-events-none" style="left:0%;">
+                  <div class="w-3 h-3 rounded-full bg-white -ml-[5px] -mt-0.5 shadow"></div>
+                </div>
               </div>
+
+              <!-- Fine-tune Nudge Controls -->
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div class="flex items-center justify-between bg-[#0f1320] rounded-lg px-2 py-1.5 border border-line gap-1">
+                  <span class="text-[10px] text-slate-400">Mulai</span>
+                  <button id="btnStartMinus" class="px-1.5 py-0.5 rounded bg-panel hover:bg-slate-700 text-[10px] font-bold text-slate-200">-1s</button>
+                  <span id="trimStartLabel" class="font-mono text-[11px] text-purple-300 font-bold">00:00.0</span>
+                  <button id="btnStartPlus" class="px-1.5 py-0.5 rounded bg-panel hover:bg-slate-700 text-[10px] font-bold text-slate-200">+1s</button>
+                </div>
+                <div class="flex items-center justify-between bg-[#0f1320] rounded-lg px-2 py-1.5 border border-line gap-1">
+                  <span class="text-[10px] text-slate-400">Selesai</span>
+                  <button id="btnEndMinus" class="px-1.5 py-0.5 rounded bg-panel hover:bg-slate-700 text-[10px] font-bold text-slate-200">-1s</button>
+                  <span id="trimEndLabel" class="font-mono text-[11px] text-amber-300 font-bold">00:12.0</span>
+                  <button id="btnEndPlus" class="px-1.5 py-0.5 rounded bg-panel hover:bg-slate-700 text-[10px] font-bold text-slate-200">+1s</button>
+                </div>
+              </div>
+              <input id="seekSlider" type="range" min="0" max="12" step="0.05" value="0" class="w-full h-1.5" title="Geser cepat seluruh durasi video" />
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2.5">
@@ -475,6 +514,8 @@
       srtCues: [], // [{start, end, text}]
       clips: [],
       isExporting: false,
+      exportStart: 0,
+      exportEnd: 0,
       lastTick: 0,
       rafId: null,
       activeVideoUrl: null,
@@ -495,6 +536,11 @@
       activeFile: null,
       speechRec: null,
       isListening: false,
+      timelineZoom: 'clip', // 'clip' | 'full'
+      dragMode: null, // 'start' | 'end' | 'window' | 'scrub'
+      dragStartX: 0,
+      dragOrigStart: 0,
+      dragOrigEnd: 0,
     };
 
     try {
@@ -905,18 +951,21 @@
       if (state.playing) {
         if (state.mode === 'video') {
           state.currentTime = videoEl.currentTime;
-          if (state.currentTime >= state.trimEnd) {
+          const activeEnd = state.isExporting ? state.exportEnd : state.trimEnd;
+          if (state.currentTime >= activeEnd) {
             if (state.isExporting) finishExport();
             else { videoEl.currentTime = state.trimStart; state.currentTime = state.trimStart; }
           }
         } else {
           state.currentTime += dt;
-          if (state.currentTime >= state.trimEnd) {
+          const activeEndDemo = state.isExporting ? state.exportEnd : state.trimEnd;
+          if (state.currentTime >= activeEndDemo) {
             if (state.isExporting) finishExport();
             else state.currentTime = state.trimStart;
           }
         }
         document.getElementById('seekSlider').value = state.currentTime;
+        updateTimelineUI();
       }
 
       if (state.isExporting) {
@@ -946,20 +995,81 @@
       syncPlayIcon();
     }
 
+    function getTimelineRange() {
+      const dur = Math.max(1, state.duration);
+      if (state.timelineZoom === 'full' || dur <= 60) {
+        return { min: 0, max: dur };
+      }
+      const clipLen = Math.max(5, state.trimEnd - state.trimStart);
+      const pad = Math.max(18, clipLen * 0.45);
+      const min = Math.max(0, state.trimStart - pad);
+      const max = Math.min(dur, state.trimEnd + pad);
+      return { min, max: Math.max(min + 5, max) };
+    }
+
+    function updateTimelineUI(tooltipTime = null) {
+      const range = getTimelineRange();
+      const span = Math.max(0.5, range.max - range.min);
+      const pct = (t) => Math.max(0, Math.min(100, ((t - range.min) / span) * 100));
+
+      const leftP = pct(state.trimStart);
+      const rightP = pct(state.trimEnd);
+      const playP = pct(state.currentTime);
+
+      const tw = document.getElementById('trimWindow');
+      const hs = document.getElementById('handleStart');
+      const he = document.getElementById('handleEnd');
+      const ph = document.getElementById('playheadLine');
+      if (tw) { tw.style.left = `${leftP}%`; tw.style.width = `${Math.max(1, rightP - leftP)}%`; }
+      if (hs) hs.style.left = `${leftP}%`;
+      if (he) he.style.left = `${rightP}%`;
+      if (ph) ph.style.left = `${playP}%`;
+
+      const startLbl = document.getElementById('trimStartLabel');
+      const endLbl = document.getElementById('trimEndLabel');
+      const liveLbl = document.getElementById('liveScrubTime');
+      const durLbl = document.getElementById('clipDurBadge');
+      if (startLbl) startLbl.textContent = fmtTime(state.trimStart);
+      if (endLbl) endLbl.textContent = fmtTime(state.trimEnd);
+      if (liveLbl) liveLbl.textContent = fmtTime(state.currentTime);
+      if (durLbl) durLbl.textContent = `Durasi Klip: ${fmtTime(Math.max(0, state.trimEnd - state.trimStart))}`;
+
+      const ruler = document.getElementById('timelineRuler');
+      if (ruler) {
+        const ticks = [];
+        for (let i = 0; i <= 4; i++) {
+          ticks.push(`<span>${fmtTime(range.min + (span * i) / 4)}</span>`);
+        }
+        ruler.innerHTML = ticks.join('');
+      }
+
+      const tip = document.getElementById('trimTooltip');
+      if (tip) {
+        if (tooltipTime !== null) {
+          tip.classList.remove('hidden');
+          tip.textContent = fmtTime(tooltipTime);
+        } else {
+          tip.classList.add('hidden');
+        }
+      }
+    }
+
+    function refreshClipWords() {
+      state.words = state.srtCues.length
+        ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd)
+        : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+    }
+
     function syncTrimBounds() {
       const dur = Math.max(1, state.duration);
-      const ts = document.getElementById('trimStart');
-      const te = document.getElementById('trimEnd');
       const sk = document.getElementById('seekSlider');
-      ts.max = Math.max(0, dur - 0.5).toFixed(1);
-      te.max = dur.toFixed(1);
-      sk.max = dur.toFixed(1);
+      if (sk) {
+        sk.max = dur.toFixed(1);
+        sk.value = state.currentTime;
+      }
       if (state.trimEnd > dur) state.trimEnd = dur;
       if (state.trimStart >= state.trimEnd) state.trimStart = Math.max(0, state.trimEnd - 1);
-      ts.value = state.trimStart;
-      te.value = state.trimEnd;
-      document.getElementById('trimStartLabel').textContent = fmtTime(state.trimStart);
-      document.getElementById('trimEndLabel').textContent = fmtTime(state.trimEnd);
+      updateTimelineUI();
     }
 
     function getActiveApiKey() {
@@ -1429,53 +1539,92 @@ ${compactTranscript}`;
       if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
         showToast('Browser belum mendukung MediaRecorder.', 'error'); return;
       }
-      state.isExporting = true; recordedChunks = [];
+      // Kunci batas potongan persis saat tombol Export ditekan
+      const targetStart = Math.max(0, Number(state.trimStart) || 0);
+      const targetEnd = Math.min(state.duration, Math.max(targetStart + 0.5, Number(state.trimEnd) || state.duration));
+      state.exportStart = targetStart;
+      state.exportEnd = targetEnd;
+      state.isExporting = true;
+      recordedChunks = [];
+
       document.getElementById('exportOverlay').classList.remove('hidden');
+      document.getElementById('exportPct').textContent = 'Menyiapkan frame awal...';
+      document.getElementById('exportBar').style.width = '2%';
       document.getElementById('downloadLink').classList.add('hidden');
       document.getElementById('downloadLink').classList.remove('flex');
       document.getElementById('btnExport').disabled = true;
 
-      const stream = canvas.captureStream(30);
-      if (state.mode === 'video') {
+      const beginRecording = () => {
+        const stream = canvas.captureStream(30);
+        if (state.mode === 'video') {
+          try {
+            const vStream = videoEl.captureStream ? videoEl.captureStream() : (videoEl.mozCaptureStream ? videoEl.mozCaptureStream() : null);
+            if (vStream) vStream.getAudioTracks().forEach(t => stream.addTrack(t));
+          } catch {}
+        }
+
+        const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=h264,aac', 'video/mp4'];
+        const webmCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+        let chosenMime = '', isMp4 = false;
+        for (const c of mp4Candidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; isMp4 = true; break; } }
+        if (!chosenMime) { for (const c of webmCandidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; break; } } }
+
         try {
-          const vStream = videoEl.captureStream ? videoEl.captureStream() : (videoEl.mozCaptureStream ? videoEl.mozCaptureStream() : null);
-          if (vStream) vStream.getAudioTracks().forEach(t => stream.addTrack(t));
-        } catch {}
-      }
+          recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
+        } catch {
+          isMp4 = false; recorder = new MediaRecorder(stream);
+        }
+        const finalType = isMp4 ? 'video/mp4' : 'video/webm';
+        const finalExt = isMp4 ? 'mp4' : 'webm';
 
-      const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=h264,aac', 'video/mp4'];
-      const webmCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-      let chosenMime = '', isMp4 = false;
-      for (const c of mp4Candidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; isMp4 = true; break; } }
-      if (!chosenMime) { for (const c of webmCandidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; break; } } }
+        recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: finalType });
+          const dl = document.getElementById('downloadLink');
+          dl.href = URL.createObjectURL(blob);
+          const tagStart = fmtTime(targetStart).replace(/[:.]/g, '-');
+          const tagEnd = fmtTime(targetEnd).replace(/[:.]/g, '-');
+          dl.download = `opus-klip-${tagStart}_${tagEnd}.${finalExt}`;
+          dl.classList.remove('hidden'); dl.classList.add('flex');
+          document.getElementById('exportOverlay').classList.add('hidden');
+          document.getElementById('btnExport').disabled = false;
+          state.isExporting = false; state.playing = false;
+          if (state.mode === 'video') videoEl.pause();
+          syncPlayIcon();
+          showToast(isMp4 ? `MP4 presisi (${fmtTime(targetStart)} – ${fmtTime(targetEnd)}) siap disimpan!` : 'Browser menyimpan sebagai .webm.', 'success');
+        };
 
-      try {
-        recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
-      } catch {
-        isMp4 = false; recorder = new MediaRecorder(stream);
-      }
-      const finalType = isMp4 ? 'video/mp4' : 'video/webm';
-      const finalExt = isMp4 ? 'mp4' : 'webm';
-
-      recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
-      recorder.onstop = () => {
-        const blob = new Blob(recordedChunks, { type: finalType });
-        const dl = document.getElementById('downloadLink');
-        dl.href = URL.createObjectURL(blob);
-        dl.download = `opus-klip-${Date.now()}.${finalExt}`;
-        dl.classList.remove('hidden'); dl.classList.add('flex');
-        document.getElementById('exportOverlay').classList.add('hidden');
-        document.getElementById('btnExport').disabled = false;
-        state.isExporting = false; state.playing = false;
-        if (state.mode === 'video') videoEl.pause();
+        state.currentTime = targetStart;
+        state.playing = true;
         syncPlayIcon();
-        showToast(isMp4 ? 'Video MP4 siap disimpan!' : 'Browser menyimpan sebagai .webm.', 'success');
+        recorder.start(100);
+        if (state.mode === 'video') videoEl.play().catch(() => {});
       };
 
-      state.currentTime = state.trimStart;
-      if (state.mode === 'video') { videoEl.currentTime = state.trimStart; videoEl.play().catch(() => {}); }
-      state.playing = true; syncPlayIcon();
-      recorder.start(200);
+      // Tunggu sampai video benar-benar tiba di frame targetStart (penting untuk video besar 2-3 jam!)
+      if (state.mode === 'video') {
+        videoEl.pause();
+        state.playing = false;
+        let started = false;
+        const onReady = () => {
+          if (started) return;
+          started = true;
+          videoEl.removeEventListener('seeked', onReady);
+          state.currentTime = videoEl.currentTime;
+          renderFrame(performance.now());
+          beginRecording();
+        };
+        if (Math.abs(videoEl.currentTime - targetStart) < 0.08) {
+          onReady();
+        } else {
+          videoEl.addEventListener('seeked', onReady, { once: true });
+          try { videoEl.currentTime = targetStart; } catch { onReady(); }
+          setTimeout(onReady, 2500);
+        }
+      } else {
+        state.currentTime = targetStart;
+        beginRecording();
+      }
     }
     function finishExport() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
 
@@ -1641,27 +1790,121 @@ ${compactTranscript}`;
     });
 
     document.getElementById('btnPlayPause').addEventListener('click', togglePlay);
-    document.getElementById('btnRestart').addEventListener('click', () => {
-      state.currentTime = state.trimStart;
-      if (state.mode === 'video') videoEl.currentTime = state.trimStart;
-      document.getElementById('seekSlider').value = state.trimStart;
+    // Decorative timeline filmstrip bars
+    const filmBars = document.getElementById('filmBars');
+    if (filmBars) {
+      filmBars.innerHTML = Array.from({ length: 36 }, (_, i) => {
+        const h = 16 + ((i * 17) % 28);
+        return `<div class="w-1 rounded-full bg-purple-300" style="height:${h}px"></div>`;
+      }).join('');
+    }
+
+    function seekTo(sec) {
+      const clamped = Math.max(0, Math.min(state.duration, sec));
+      state.currentTime = clamped;
+      if (state.mode === 'video') {
+        try { videoEl.currentTime = clamped; } catch {}
+      }
+      document.getElementById('seekSlider').value = clamped;
+      updateTimelineUI();
+    }
+
+    document.getElementById('btnRestart').addEventListener('click', () => seekTo(state.trimStart));
+    document.getElementById('seekSlider').addEventListener('input', e => seekTo(Number(e.target.value)));
+
+    // Zoom Clip vs Full Video toggle
+    document.getElementById('btnZoomClip').addEventListener('click', () => {
+      state.timelineZoom = 'clip';
+      document.getElementById('btnZoomClip').className = 'px-2.5 py-1 rounded-md text-[10px] font-bold bg-purple-600 text-white transition';
+      document.getElementById('btnZoomFull').className = 'px-2.5 py-1 rounded-md text-[10px] font-bold text-slate-400 hover:text-white transition';
+      updateTimelineUI();
     });
-    document.getElementById('seekSlider').addEventListener('input', e => {
-      const v = Number(e.target.value); state.currentTime = v;
-      if (state.mode === 'video') videoEl.currentTime = v;
+    document.getElementById('btnZoomFull').addEventListener('click', () => {
+      state.timelineZoom = 'full';
+      document.getElementById('btnZoomFull').className = 'px-2.5 py-1 rounded-md text-[10px] font-bold bg-purple-600 text-white transition';
+      document.getElementById('btnZoomClip').className = 'px-2.5 py-1 rounded-md text-[10px] font-bold text-slate-400 hover:text-white transition';
+      updateTimelineUI();
     });
-    document.getElementById('trimStart').addEventListener('input', e => {
-      state.trimStart = Math.min(Number(e.target.value), state.trimEnd - 1);
-      e.target.value = state.trimStart;
-      document.getElementById('trimStartLabel').textContent = fmtTime(state.trimStart);
-      state.words = state.srtCues.length ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd) : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+
+    // Fine-tune -1s / +1s buttons
+    document.getElementById('btnStartMinus').addEventListener('click', () => {
+      state.trimStart = Math.max(0, state.trimStart - 1);
+      refreshClipWords(); seekTo(state.trimStart);
     });
-    document.getElementById('trimEnd').addEventListener('input', e => {
-      state.trimEnd = Math.max(Number(e.target.value), state.trimStart + 1);
-      e.target.value = state.trimEnd;
-      document.getElementById('trimEndLabel').textContent = fmtTime(state.trimEnd);
-      state.words = state.srtCues.length ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd) : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+    document.getElementById('btnStartPlus').addEventListener('click', () => {
+      state.trimStart = Math.min(state.trimEnd - 1, state.trimStart + 1);
+      refreshClipWords(); seekTo(state.trimStart);
     });
+    document.getElementById('btnEndMinus').addEventListener('click', () => {
+      state.trimEnd = Math.max(state.trimStart + 1, state.trimEnd - 1);
+      refreshClipWords(); seekTo(state.trimEnd);
+    });
+    document.getElementById('btnEndPlus').addEventListener('click', () => {
+      state.trimEnd = Math.min(state.duration, state.trimEnd + 1);
+      refreshClipWords(); seekTo(state.trimEnd);
+    });
+
+    // Instagram Edits pointer-drag timeline
+    const igTimeline = document.getElementById('igTimeline');
+    const timeFromClientX = (clientX) => {
+      const rect = igTimeline.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const range = getTimelineRange();
+      return range.min + ratio * (range.max - range.min);
+    };
+
+    document.getElementById('handleStart').addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      state.dragMode = 'start';
+      state.dragStartX = e.clientX;
+      state.dragOrigStart = state.trimStart;
+      igTimeline.setPointerCapture(e.pointerId);
+    });
+    document.getElementById('handleEnd').addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      state.dragMode = 'end';
+      state.dragStartX = e.clientX;
+      state.dragOrigEnd = state.trimEnd;
+      igTimeline.setPointerCapture(e.pointerId);
+    });
+    document.getElementById('trimWindow').addEventListener('pointerdown', e => {
+      if (e.target.id === 'handleStart' || e.target.id === 'handleEnd') return;
+      state.dragMode = 'scrub';
+      seekTo(timeFromClientX(e.clientX));
+      igTimeline.setPointerCapture(e.pointerId);
+    });
+    igTimeline.addEventListener('pointerdown', e => {
+      if (state.dragMode) return;
+      state.dragMode = 'scrub';
+      seekTo(timeFromClientX(e.clientX));
+      igTimeline.setPointerCapture(e.pointerId);
+    });
+
+    igTimeline.addEventListener('pointermove', e => {
+      if (!state.dragMode) return;
+      const t = timeFromClientX(e.clientX);
+      if (state.dragMode === 'start') {
+        state.trimStart = Math.max(0, Math.min(state.trimEnd - 1, t));
+        seekTo(state.trimStart);
+        updateTimelineUI(state.trimStart);
+      } else if (state.dragMode === 'end') {
+        state.trimEnd = Math.min(state.duration, Math.max(state.trimStart + 1, t));
+        seekTo(state.trimEnd);
+        updateTimelineUI(state.trimEnd);
+      } else if (state.dragMode === 'scrub') {
+        seekTo(t);
+        updateTimelineUI(t);
+      }
+    });
+
+    const endDrag = () => {
+      if (!state.dragMode) return;
+      if (state.dragMode === 'start' || state.dragMode === 'end') refreshClipWords();
+      state.dragMode = null;
+      updateTimelineUI(null);
+    };
+    igTimeline.addEventListener('pointerup', endDrag);
+    igTimeline.addEventListener('pointercancel', endDrag);
     document.getElementById('btnExport').addEventListener('click', startExport);
 
     document.getElementById('apiKeyInput').value = state.apiKey;
