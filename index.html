@@ -304,6 +304,7 @@
         <div class="glass rounded-2xl p-4 w-full flex flex-col items-center">
           <div class="w-full flex items-center justify-between mb-3 gap-2">
             <div class="flex items-center gap-2 min-w-0">
+              <span id="activeClipBadge" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-500/25 text-purple-200 border border-purple-500/40 shrink-0">Mode Bebas</span>
               <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
               <span id="trackerBadge" class="text-xs font-bold text-slate-200 truncate">Auto Face Follow Aktif</span>
             </div>
@@ -311,7 +312,7 @@
           </div>
 
           <div class="relative rounded-2xl overflow-hidden border border-line bg-black shadow-2xl shadow-black/60 w-full max-w-[300px] aspect-[9/16]">
-            <canvas id="previewCanvas" width="540" height="960" class="w-full h-full block"></canvas>
+            <canvas id="previewCanvas" width="1080" height="1920" class="w-full h-full block"></canvas>
             <!-- Preview-only Safe Zone Overlay (tidak ikut tercetak ke MP4) -->
             <div id="safeZoneOverlay" class="hidden absolute inset-0 pointer-events-none">
               <div class="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-sky-400/70 bg-sky-500/10 flex items-end justify-center pb-0.5 text-[9px] text-sky-200 font-semibold">AREA ATAS REELS/TIKTOK</div>
@@ -395,6 +396,15 @@
                 </div>
               </div>
               <input id="seekSlider" type="range" min="0" max="12" step="0.05" value="0" class="w-full h-1.5" title="Geser cepat seluruh durasi video" />
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-surface/80 rounded-xl px-3 py-2 border border-line">
+              <span class="text-[11px] font-semibold text-slate-300">Kualitas Export</span>
+              <select id="exportResSelect" class="bg-[#0f1320] border border-line rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-300 outline-none focus:border-purple-500">
+                <option value="540x960">540×960 (Cepat & Ringan)</option>
+                <option value="720x1280">720×1280 (HD • 6.5 Mbps)</option>
+                <option value="1080x1920" selected>1080×1920 (Full HD • 10 Mbps)</option>
+              </select>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2.5">
@@ -532,6 +542,7 @@
       exportEnd: 0,
       cancelExportFlag: false,
       activeClipId: null,
+      exportRes: '1080x1920',
       exportedClipIds: new Set(),
       lastTick: 0,
       rafId: null,
@@ -568,6 +579,7 @@
 
     const canvas = document.getElementById('previewCanvas');
     const ctx = canvas.getContext('2d');
+    const LOGICAL_W = 540, LOGICAL_H = 960;
     const videoEl = document.getElementById('sourceVideo');
     const trackCanvas = document.getElementById('trackCanvas');
     const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
@@ -727,7 +739,7 @@
     }
 
     function drawDemoBackground(t) {
-      const W = canvas.width, H = canvas.height;
+      const W = LOGICAL_W, H = LOGICAL_H;
       const g = ctx.createLinearGradient(0, 0, W, H);
       g.addColorStop(0, '#13162b'); g.addColorStop(0.5, '#1d1438'); g.addColorStop(1, '#090d18');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -802,10 +814,11 @@
         if (state.showFaceBox) {
           const fx = dx + state.trackX * dw;
           const fy = dy + state.trackY * dh;
+          const bScale = canvas.width / LOGICAL_W;
           ctx.save();
           ctx.strokeStyle = '#22c55e';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(fx - 70, fy - 80, 140, 160);
+          ctx.lineWidth = 3 * bScale;
+          ctx.strokeRect(fx - 70 * bScale, fy - 80 * bScale, 140 * bScale, 160 * bScale);
           ctx.restore();
         }
       }
@@ -814,7 +827,7 @@
     function drawHookBanner(relT, preset) {
       if (!state.showHook || !state.hookTitle.trim() || relT > 5.0) return;
       const alpha = relT > 4.5 ? Math.max(0, 1 - (relT - 4.5) / 0.5) : 1;
-      const W = canvas.width;
+      const W = LOGICAL_W;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = '800 22px Inter, sans-serif';
@@ -835,7 +848,7 @@
       const end = Math.min(clipDur - 0.5, start + 3.5);
       if (relT < start || relT > end) return;
       const alpha = relT < start + 0.3 ? (relT - start) / 0.3 : (relT > end - 0.3 ? (end - relT) / 0.3 : 1);
-      const W = canvas.width, cw = 420, ch = 122, cx = (W - cw) / 2, cy = 84;
+      const W = LOGICAL_W, cw = 420, ch = 122, cx = (W - cw) / 2, cy = 84;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
       roundRect(ctx, cx, cy, cw, ch, 20);
@@ -873,7 +886,7 @@
       const chunkSize = 4;
       const cStart = Math.floor(activeIdx / chunkSize) * chunkSize;
       const chunk = state.words.slice(cStart, cStart + chunkSize);
-      const W = canvas.width, H = canvas.height;
+      const W = LOGICAL_W, H = LOGICAL_H;
       const y = state.subPos === 'center' ? H * 0.56 : H - 180;
 
       ctx.save();
@@ -909,7 +922,7 @@
     function drawLogoOverlay() {
       if (!state.logoImg) return;
       const img = state.logoImg;
-      const W = canvas.width, H = canvas.height;
+      const W = LOGICAL_W, H = LOGICAL_H;
       const pad = 26;
       const iw = img.naturalWidth || img.width || 1;
       const ih = img.naturalHeight || img.height || 1;
@@ -933,7 +946,7 @@
 
     function drawProgressBar(relT, clipDur, preset) {
       if (!state.showProgress) return;
-      const W = canvas.width, H = canvas.height;
+      const W = LOGICAL_W, H = LOGICAL_H;
       const pct = Math.max(0, Math.min(1, relT / Math.max(0.1, clipDur)));
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H - 10, W, 10);
       ctx.fillStyle = preset.badgeBg; ctx.fillRect(0, H - 10, W * pct, 10);
@@ -945,14 +958,25 @@
       const clipDur = Math.max(0.5, state.trimEnd - state.trimStart);
       const relT = Math.max(0, state.currentTime - state.trimStart);
 
-      if (state.mode === 'video' && videoEl.readyState >= 2) drawRealVideoBackground();
-      else drawDemoBackground(state.currentTime);
+      const sx = canvas.width / LOGICAL_W;
+      const sy = canvas.height / LOGICAL_H;
+      if (state.mode === 'video' && videoEl.readyState >= 2) {
+        drawRealVideoBackground();
+      } else {
+        ctx.save();
+        ctx.scale(sx, sy);
+        drawDemoBackground(state.currentTime);
+        ctx.restore();
+      }
 
+      ctx.save();
+      ctx.scale(sx, sy);
       drawIllustrationCard(relT, clipDur, preset);
       drawHookBanner(relT, preset);
       drawKaraokeSubtitles(state.currentTime, preset);
       drawLogoOverlay();
       drawProgressBar(relT, clipDur, preset);
+      ctx.restore();
 
       document.getElementById('timeReadout').textContent = `${fmtTime(relT)} / ${fmtTime(clipDur)}`;
       document.getElementById('trackerBadge').textContent = state.framing === 'face'
@@ -1392,23 +1416,36 @@ Kembalikan HANYA JSON valid:
             .slice(0, 14000);
 
           try {
-            const prompt = `Kamu adalah editor Opus Clip ahli. Dari potongan transkrip timestamp berikut, pilih ${perChunk} klip PALING VIRAL (berisi hook kuat, tips, opini tajam, cerita seru, atau angka penting) masing-masing durasi ~${targetLen} detik.
+            const prompt = `Kamu adalah Senior Short-Form Video Editor sekelas Opus Clip.
+Analisis potongan transkrip berikut dan pilih ${perChunk} klip PALING VIRAL yang BERDIRI SENDIRI (utuh dari pembuka hook sampai penutup/payoff).
+ATURAN KETAT:
+1. HINDARI pembuka basa-basi (mis. "halo guys", "oke lanjut", "jadi gini") — mulai TEPAT di kalimat hook terkuat.
+2. Pastikan klip berakhir TEPAT di akhir kalimat/kesimpulan utuh (jangan terpotong menggantung).
+3. Target durasi ideal ${Math.max(15, targetLen - 10)}–${targetLen + 15} detik. Jangan ada klip tumpang tindih.
+4. Nilai skor viral 7.0–9.9 berdasarkan: Hook 3 detik pertama (30%), Nilai/Insight utuh (25%), Emosi/Cerita/Kontras (25%), Payoff penutup (20%).
 Kembalikan HANYA JSON valid:
-{"clips":[{"start":12.0,"end":55.0,"title":"JUDUL HOOK MAKS 6 KATA","score":9.3,"kw":"KATA KUNCI","reason":"Alasan viral singkat","caption":"Caption pendek + 3 hashtag"}]}
+{"clips":[{"start":12.0,"end":55.0,"title":"JUDUL HOOK MAKS 6 KATA","score":9.4,"hookType":"FAKTA/ANGKA","kw":"KATA KUNCI","reason":"Alasan viral tajam & spesifik","caption":"Caption pendek + 3 hashtag"}]}
 TRANSKRIP:
 ${compactTranscript}`;
             const json = await callGeminiJson(apiKey, prompt);
             const arr = Array.isArray(json?.clips) ? json.clips : [];
             for (const item of arr) {
-              const st = Math.max(0, Math.min(dur - 2, Number(item.start) || cStart));
-              const en = Math.max(st + 3, Math.min(dur, Number(item.end) || Math.min(dur, st + targetLen)));
+              let st = Math.max(0, Math.min(dur - 2, Number(item.start) || cStart));
+              let en = Math.max(st + 5, Math.min(dur, Number(item.end) || Math.min(dur, st + targetLen)));
+              // Snap presisi ke batas awal & akhir kalimat SRT agar tidak memotong di tengah kata!
+              const nearStart = state.srtCues.reduce((best, q) => Math.abs(q.start - st) < Math.abs((best?.start ?? 1e9) - st) ? q : best, null);
+              if (nearStart && Math.abs(nearStart.start - st) <= 3.5) st = nearStart.start;
+              const nearEnd = state.srtCues.reduce((best, q) => Math.abs(q.end - en) < Math.abs((best?.end ?? 1e9) - en) ? q : best, null);
+              if (nearEnd && Math.abs(nearEnd.end - en) <= 4.0 && nearEnd.end > st + 6) en = nearEnd.end;
+
               const exactScript = state.srtCues
                 .filter(q => q.end >= st && q.start <= en)
                 .map(q => q.text).join(' ');
               results.push({
                 start: Number(st.toFixed(1)),
                 end: Number(en.toFixed(1)),
-                score: Number(Math.min(9.9, Math.max(7.2, Number(item.score) || 8.8)).toFixed(1)),
+                score: Number(Math.min(9.9, Math.max(7.0, Number(item.score) || 8.8)).toFixed(1)),
+                hookType: String(item.hookType || 'HIGHLIGHT').toUpperCase().slice(0, 16),
                 title: String(item.title || 'HOOK VIRAL').toUpperCase(),
                 kw: String(item.kw || 'POIN UTAMA').toUpperCase(),
                 reason: String(item.reason || 'Dipilih dari transkrip asli oleh Gemini AI.'),
@@ -1441,6 +1478,7 @@ ${compactTranscript}`;
             start: Number(st.toFixed(1)),
             end: Number(en.toFixed(1)),
             score,
+            hookType: txt.includes('?') ? 'PERTANYAAN' : (/\d+/.test(txt) ? 'FAKTA/ANGKA' : 'SOROTAN'),
             title: autoTitle,
             kw: txt ? (txt.match(hookWords)?.[0] || 'HIGHLIGHT').toUpperCase() : 'SOROTAN UTAMA',
             reason: hasSrt
@@ -1453,8 +1491,19 @@ ${compactTranscript}`;
         }
       }
 
+      // Urutkan skor tertinggi & buang klip yang tumpang tindih >25%
       results.sort((a, b) => b.score - a.score);
-      state.clips = results.slice(0, targetCount).map((c, idx) => ({ id: idx + 1, ...c }));
+      const deduped = [];
+      for (const cand of results) {
+        const candLen = Math.max(1, cand.end - cand.start);
+        const overlaps = deduped.some(kept => {
+          const overlapSec = Math.max(0, Math.min(kept.end, cand.end) - Math.max(kept.start, cand.start));
+          return overlapSec / Math.min(candLen, Math.max(1, kept.end - kept.start)) > 0.25;
+        });
+        if (!overlaps) deduped.push(cand);
+        if (deduped.length >= targetCount) break;
+      }
+      state.clips = deduped.map((c, idx) => ({ id: idx + 1, ...c }));
       document.getElementById('clipCountBadge').textContent = String(state.clips.length);
       document.getElementById('clipsSubtitle').textContent = `Berhasil membuat ${state.clips.length} potongan dari video ${fmtTime(dur)}${hasSrt ? ' (subtitle akurat dari SRT/VTT)' : ''}.`;
 
@@ -1477,7 +1526,7 @@ ${compactTranscript}`;
         <article class="glass rounded-2xl p-4 flex flex-col gap-2 border border-line hover:border-purple-500/50 transition">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>${state.exportedClipIds.has(c.id) ? ' <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 mb-1">✓ Sudah Export</span>' : ''}
+              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>${c.hookType ? ` <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 mb-1">${c.hookType}</span>` : ''}${state.exportedClipIds.has(c.id) ? ' <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 mb-1">✓ Sudah Export</span>' : ''}
               <h3 class="text-sm font-bold leading-snug line-clamp-2">${c.title}</h3>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0">${c.score}/10</span>
@@ -1495,6 +1544,11 @@ ${compactTranscript}`;
 
       const applyClip = (clip) => {
         state.activeClipId = clip.id;
+        const badge = document.getElementById('activeClipBadge');
+        if (badge) {
+          badge.textContent = `KLIP #${clip.id} • ${clip.score}/10`;
+          badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0';
+        }
         state.trimStart = clip.start;
         state.trimEnd = clip.end;
         state.currentTime = clip.start;
@@ -1588,7 +1642,8 @@ ${compactTranscript}`;
         if (!chosenMime) { for (const c of webmCandidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; break; } } }
 
         try {
-          recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
+          const targetBps = state.exportRes === '1080x1920' ? 10000000 : (state.exportRes === '720x1280' ? 6500000 : 4000000);
+          recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: targetBps }) : new MediaRecorder(stream);
         } catch {
           isMp4 = false; recorder = new MediaRecorder(stream);
         }
@@ -2079,10 +2134,33 @@ ${compactTranscript}`;
       }
     });
 
-    // Boot
+    // Resolution selector + prefs integration
+    function applyExportResolution(resStr) {
+      const [rw, rh] = (resStr || '1080x1920').split('x').map(Number);
+      if (rw && rh) {
+        canvas.width = rw;
+        canvas.height = rh;
+        state.exportRes = `${rw}x${rh}`;
+      }
+    }
+    document.getElementById('exportResSelect').addEventListener('change', e => {
+      applyExportResolution(e.target.value);
+      savePrefs();
+      showToast(`Resolusi render diatur ke ${e.target.value}.`, 'info');
+    });
+
+    // Boot (subtitle textarea kosong di awal sesuai permintaan)
     loadPrefs();
-    document.getElementById('scriptInput').value = DEMO_SCRIPT;
-    state.words = tokenizeScript(DEMO_SCRIPT, 0, 12);
+    if (safeGet('opus_export_res')) {
+      const sr = safeGet('opus_export_res');
+      document.getElementById('exportResSelect').value = sr;
+      applyExportResolution(sr);
+    } else {
+      applyExportResolution(document.getElementById('exportResSelect').value);
+    }
+    document.getElementById('exportResSelect').addEventListener('change', e => safeSet('opus_export_res', e.target.value));
+    document.getElementById('scriptInput').value = '';
+    state.words = [];
     syncTrimBounds();
     lucide.createIcons();
     state.rafId = requestAnimationFrame(loop);
