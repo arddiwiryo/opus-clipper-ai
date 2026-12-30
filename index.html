@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Opus Clipper AI — Studio Video Pendek Otomatis</title>
+  <title>Opus Clipper AI v2 — 30 Klip, Face Follow & Transkrip Akurat</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,34 +15,28 @@
       theme: {
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-          colors: {
-            obsidian: '#080a10',
-            surface: '#111420',
-            panel: '#161b2b',
-            line: '#252c44',
-          }
+          colors: { obsidian: '#080a10', surface: '#111420', panel: '#161b2b', line: '#252c44' }
         }
       }
     };
   </script>
   <style>
     body { background: #080a10; color: #f3f5fa; font-family: 'Inter', system-ui, sans-serif; }
-    .glass { background: rgba(22, 27, 43, 0.78); backdrop-filter: blur(12px); border: 1px solid #252c44; }
+    .glass { background: rgba(22, 27, 43, 0.8); backdrop-filter: blur(12px); border: 1px solid #252c44; }
     .grad-btn { background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%); }
-    .grad-btn:hover { filter: brightness(1.1); }
+    .grad-btn:hover { filter: brightness(1.08); }
     .preset-active { border-color: #a855f7 !important; background: rgba(168, 85, 247, 0.14) !important; box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.4); }
     input[type="range"] { accent-color: #a855f7; }
-    /* Custom scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0b0e17; }
     ::-webkit-scrollbar-thumb { background: #2c3450; border-radius: 99px; }
-    .toast-enter { animation: slideUp 0.22s ease-out forwards; }
+    .toast-enter { animation: slideUp 0.2s ease-out forwards; }
     @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Navbar -->
+  <!-- Header -->
   <header class="sticky top-0 z-30 border-b border-line bg-obsidian/90 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -50,113 +44,142 @@
           <i data-lucide="scissors" class="w-4 h-4 text-white"></i>
         </div>
         <div class="truncate">
-          <div class="text-sm font-bold tracking-tight leading-none">Opus Clipper AI</div>
-          <div class="text-[11px] text-slate-400 mt-0.5 truncate">Studio Klip Vertikal 9:16 Langsung di Browser</div>
+          <div class="text-sm font-bold tracking-tight leading-none">Opus Clipper AI <span class="text-purple-400">v2</span></div>
+          <div class="text-[11px] text-slate-400 mt-0.5 truncate">Hingga 30 Klip • Auto Face Follow • Import SRT/VTT</div>
         </div>
       </div>
 
       <nav class="flex items-center gap-1 bg-surface p-1 rounded-xl border border-line shrink-0">
         <button data-tab="studio" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white transition">Studio</button>
-        <button data-tab="clips" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Klip AI</button>
+        <button data-tab="clips" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">Klip AI <span id="clipCountBadge" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-200">0</span></button>
         <button data-tab="settings" class="nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">AI Key</button>
       </nav>
     </div>
   </header>
 
-  <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
 
-    <!-- TAB: STUDIO -->
+    <!-- GLOBAL PIPELINE PROGRESS BAR (Upload / Analisis 2 jam / Gemini Chunking) -->
+    <div id="globalProgressCard" class="hidden glass rounded-2xl p-4 mb-5 border border-purple-500/40">
+      <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+        <div class="flex items-center gap-2 font-bold text-slate-100">
+          <i data-lucide="loader-2" class="w-4 h-4 text-purple-400 animate-spin shrink-0"></i>
+          <span id="globalProgressText">Memproses video...</span>
+        </div>
+        <span id="globalProgressPct" class="font-mono font-bold text-amber-400">0%</span>
+      </div>
+      <div class="w-full h-2.5 bg-surface rounded-full overflow-hidden">
+        <div id="globalProgressBar" class="h-full grad-btn w-0 transition-all duration-200"></div>
+      </div>
+      <div id="globalProgressDetail" class="text-[11px] text-slate-400 mt-1.5"></div>
+    </div>
+
+    <!-- TAB 1: STUDIO -->
     <section id="view-studio" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
       <!-- Left Controls -->
       <div class="lg:col-span-5 space-y-4">
 
-        <!-- Video Source Card -->
-        <div class="glass rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
+        <!-- Video Source -->
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold flex items-center gap-2">
               <i data-lucide="upload-cloud" class="w-4 h-4 text-purple-400"></i>
-              Sumber Video
+              1. Sumber Video (Dukung Durasi 2 Jam)
             </h2>
-            <span id="sourceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">Mode Demo Aktif</span>
+            <span id="sourceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">Demo Aktif</span>
           </div>
 
           <div id="dropZone" class="border-2 border-dashed border-line hover:border-purple-500 rounded-xl p-4 text-center cursor-pointer transition bg-surface/60">
             <i data-lucide="film" class="w-7 h-7 text-purple-400 mx-auto mb-1.5"></i>
-            <p class="text-xs font-semibold text-slate-200">Klik atau seret file video (.mp4 / .mov / .webm)</p>
-            <p class="text-[11px] text-slate-400 mt-1">Diproses langsung di browser — tidak diunggah ke server mana pun</p>
+            <p class="text-xs font-semibold text-slate-200">Klik / Seret Video Lokal (.mp4 / .mov / .webm)</p>
+            <p class="text-[11px] text-slate-400 mt-1">Video dibaca streaming dari komputer (tanpa upload ke server), sehingga file 2 jam tidak membuat web macet.</p>
           </div>
           <input id="videoInput" type="file" accept="video/*" class="hidden" />
 
-          <div class="flex flex-wrap items-center gap-2 mt-3">
-            <button id="btnDemoMode" class="flex-1 py-1.5 px-3 rounded-lg bg-surface hover:bg-panel border border-line text-xs font-semibold text-slate-200 transition">
-              Pakai Video Demo
-            </button>
-            <button id="btnAnalyzeClips" class="flex-1 py-1.5 px-3 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-semibold text-indigo-300 transition flex items-center justify-center gap-1.5">
+          <!-- YouTube Link Notice -->
+          <div class="flex gap-2">
+            <input id="ytInput" type="text" placeholder="Tempel link YouTube (butuh .srt / unduh MP4 lokal)" class="flex-1 bg-surface border border-line focus:border-purple-500 rounded-lg px-2.5 py-1.5 text-[11px] outline-none" />
+            <button id="btnYtCheck" class="px-3 py-1.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-200 shrink-0 transition">Cek Link</button>
+          </div>
+
+          <!-- Multi-clip Config -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Jumlah Target Klip</label>
+              <select id="clipCountSelect" class="w-full bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500">
+                <option value="5">5 Klip</option>
+                <option value="10">10 Klip</option>
+                <option value="15">15 Klip</option>
+                <option value="20">20 Klip</option>
+                <option value="30" selected>30 Klip (Podcast 2 Jam)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">Durasi per Klip</label>
+              <select id="clipLenSelect" class="w-full bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500">
+                <option value="20">±20 detik</option>
+                <option value="30">±30 detik</option>
+                <option value="45" selected>±45 detik</option>
+                <option value="60">±60 detik</option>
+                <option value="90">±90 detik</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btnAnalyzeClips" class="flex-1 py-2 px-3 rounded-lg grad-btn text-xs font-bold text-white transition flex items-center justify-center gap-1.5 shadow-lg shadow-purple-500/20">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              Cari Momen Viral
+              Pecah Jadi Banyak Klip AI
+            </button>
+            <button id="btnDemoMode" class="py-2 px-3 rounded-lg bg-surface hover:bg-panel border border-line text-xs font-semibold text-slate-300 transition">
+              Demo
             </button>
           </div>
         </div>
 
-        <!-- Subtitle & Script Card -->
-        <div class="glass rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-2">
+        <!-- Exact Subtitle & Transcript Import -->
+        <div class="glass rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
             <h2 class="text-sm font-bold flex items-center gap-2">
               <i data-lucide="subtitles" class="w-4 h-4 text-amber-400"></i>
-              Subtitle Otomatis (Karaoke)
+              2. Subtitle & Transkrip Asli
             </h2>
-            <button id="btnAutoTiming" class="text-[11px] font-semibold text-purple-300 hover:text-purple-200 underline underline-offset-2">
-              Sinkron Otomatis
-            </button>
+            <label class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 cursor-pointer transition flex items-center gap-1">
+              <i data-lucide="file-text" class="w-3 h-3"></i>
+              Import .SRT/.VTT
+              <input id="srtInput" type="file" accept=".srt,.vtt,.txt" class="hidden" />
+            </label>
           </div>
+          <div id="srtStatus" class="text-[11px] text-slate-400">Belum ada file .SRT/.VTT — kamu bisa import transkrip dari YouTube Studio/CapCut agar teks 100% sesuai pembicara.</div>
 
-          <textarea id="scriptInput" rows="3" placeholder="Tulis atau tempel teks narasi video di sini, lalu klik Sinkron Otomatis..." class="w-full rounded-xl bg-surface border border-line focus:border-purple-500 outline-none p-2.5 text-xs text-slate-100 leading-relaxed resize-none"></textarea>
+          <textarea id="scriptInput" rows="3" placeholder="Teks subtitle untuk klip aktif (otomatis terisi saat kamu import .SRT/.VTT atau pilih klip)..." class="w-full rounded-xl bg-surface border border-line focus:border-purple-500 outline-none p-2.5 text-xs text-slate-100 leading-relaxed resize-none"></textarea>
 
-          <div class="grid grid-cols-2 gap-2 mt-2.5">
-            <button id="btnPresetDemo" class="py-1.5 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-300 transition">
-              Isi Contoh Hook
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnAutoTiming" class="py-1.5 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold text-slate-200 transition">
+              Sinkron Teks ke Klip
             </button>
-            <button id="btnGeminiTranscribe" class="py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-[11px] font-semibold text-amber-300 transition flex items-center justify-center gap-1">
+            <button id="btnGeminiTranscribe" class="py-1.5 px-2.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-[11px] font-semibold text-indigo-200 transition flex items-center justify-center gap-1">
               <i data-lucide="wand-2" class="w-3 h-3"></i>
-              AI Hook & Caption
+              Hook & Caption AI
             </button>
           </div>
         </div>
 
-        <!-- Styling Card -->
+        <!-- Framing & Face Follow + Subtitle Style -->
         <div class="glass rounded-2xl p-4 space-y-3">
           <h2 class="text-sm font-bold flex items-center gap-2">
-            <i data-lucide="palette" class="w-4 h-4 text-emerald-400"></i>
-            Gaya Subtitle & Editing
+            <i data-lucide="scan-face" class="w-4 h-4 text-emerald-400"></i>
+            3. Kamera Follow Wajah & Gaya Subtitle
           </h2>
-
-          <div class="grid grid-cols-2 gap-2" id="presetGrid">
-            <button data-preset="hormozi" class="preset-btn preset-active rounded-xl p-2.5 border border-line bg-surface text-left transition">
-              <div class="text-xs font-black tracking-wide">INI <span class="text-amber-400">HOOK</span> VIRAL</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">Hormozi Yellow</div>
-            </button>
-            <button data-preset="neon" class="preset-btn rounded-xl p-2.5 border border-line bg-surface text-left transition">
-              <div class="text-xs font-black tracking-wide">SIAP <span class="text-emerald-400">FYP</span> CEPAT</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">Neon Green</div>
-            </button>
-            <button data-preset="orange" class="preset-btn rounded-xl p-2.5 border border-line bg-surface text-left transition">
-              <div class="text-xs font-black tracking-wide">TIPS <span class="text-orange-400">BISNIS</span> PRO</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">Tech Orange</div>
-            </button>
-            <button data-preset="minimal" class="preset-btn rounded-xl p-2.5 border border-line bg-surface text-left transition">
-              <div class="text-xs font-black tracking-wide text-white">BERSIH ELEGAN</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">Putih Minimalis</div>
-            </button>
-          </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Framing 9:16</label>
+              <label class="block text-[11px] text-slate-400 mb-1">Mode Kamera 9:16</label>
               <select id="framingSelect" class="w-full bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500">
+                <option value="face" selected>Auto Face Follow (Ikut Wajah)</option>
+                <option value="crop">Crop Tengah Statis</option>
                 <option value="blur">Blur Sinematik (Utuh)</option>
-                <option value="crop">Crop Penuh 9:16</option>
               </select>
             </div>
             <div>
@@ -168,69 +191,80 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Teks Banner Hook (3 detik awal)</label>
-            <input id="hookTitleInput" type="text" value="3 RAHASIA VIDEO PENDEK VIRAL" class="w-full bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 gap-2.5 bg-surface/70 rounded-xl p-2.5 border border-line">
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Kata Kunci Kartu Ilustrasi</label>
-              <input id="illKeywordInput" type="text" value="RETENSI 3 DETIK" class="w-full bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500" />
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-400">Zoom Wajah</span>
+                <span id="zoomVal" class="font-mono text-purple-300 font-semibold">1.18×</span>
+              </div>
+              <input id="faceZoomSlider" type="range" min="1.0" max="1.6" step="0.05" value="1.18" class="w-full" />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Upload Ilustrasi (Opsional)</label>
-              <label class="flex items-center justify-center gap-1.5 w-full bg-surface hover:bg-panel border border-line rounded-lg px-2.5 py-1.5 text-xs cursor-pointer transition">
-                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-purple-400"></i>
-                <span id="illFileLabel" class="truncate">Pilih PNG/JPG</span>
-                <input id="illInput" type="file" accept="image/*" class="hidden" />
-              </label>
+              <div class="flex justify-between text-[10px] mb-1">
+                <span class="text-slate-400">Geser Fokus Manual</span>
+                <span id="panVal" class="font-mono text-amber-300 font-semibold">Auto</span>
+              </div>
+              <input id="manualPanSlider" type="range" min="-1" max="1" step="0.05" value="0" class="w-full" />
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="chkHook" type="checkbox" checked class="rounded accent-purple-500" />
-              <span class="text-slate-300">Hook Banner</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="chkIll" type="checkbox" checked class="rounded accent-purple-500" />
-              <span class="text-slate-300">Kartu Ilustrasi</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="chkProgress" type="checkbox" checked class="rounded accent-purple-500" />
-              <span class="text-slate-300">Progress Bar</span>
-            </label>
+          <div class="grid grid-cols-2 gap-2" id="presetGrid">
+            <button data-preset="hormozi" class="preset-btn preset-active rounded-xl p-2 border border-line bg-surface text-left transition">
+              <div class="text-xs font-black">INI <span class="text-amber-400">HOOK</span> VIRAL</div>
+              <div class="text-[10px] text-slate-400">Hormozi Yellow</div>
+            </button>
+            <button data-preset="neon" class="preset-btn rounded-xl p-2 border border-line bg-surface text-left transition">
+              <div class="text-xs font-black">SIAP <span class="text-emerald-400">FYP</span> CEPAT</div>
+              <div class="text-[10px] text-slate-400">Neon Green</div>
+            </button>
+            <button data-preset="orange" class="preset-btn rounded-xl p-2 border border-line bg-surface text-left transition">
+              <div class="text-xs font-black">TIPS <span class="text-orange-400">PRO</span></div>
+              <div class="text-[10px] text-slate-400">Tech Orange</div>
+            </button>
+            <button data-preset="minimal" class="preset-btn rounded-xl p-2 border border-line bg-surface text-left transition">
+              <div class="text-xs font-black text-white">MINIMALIS</div>
+              <div class="text-[10px] text-slate-400">Putih Elegan</div>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="hookTitleInput" type="text" value="3 RAHASIA VIDEO VIRAL" placeholder="Judul Hook" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500" />
+            <input id="illKeywordInput" type="text" value="RETENSI 3 DETIK" placeholder="Kartu Ilustrasi" class="bg-surface border border-line rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-purple-500" />
+          </div>
+
+          <div class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkHook" type="checkbox" checked class="accent-purple-500" /><span class="text-slate-300">Hook Banner</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkIll" type="checkbox" checked class="accent-purple-500" /><span class="text-slate-300">Kartu Ilustrasi</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkProgress" type="checkbox" checked class="accent-purple-500" /><span class="text-slate-300">Progress Bar</span></label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="chkFaceBox" type="checkbox" class="accent-emerald-500" /><span class="text-slate-300">Debug Titik Wajah</span></label>
           </div>
         </div>
       </div>
 
-      <!-- Right Live 9:16 Preview & Export -->
+      <!-- Right Preview -->
       <div class="lg:col-span-7 flex flex-col items-center">
         <div class="glass rounded-2xl p-4 w-full flex flex-col items-center">
-          <div class="w-full flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span class="text-xs font-bold text-slate-200">Preview Live 9:16 (1080×1920)</span>
+          <div class="w-full flex items-center justify-between mb-3 gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+              <span id="trackerBadge" class="text-xs font-bold text-slate-200 truncate">Auto Face Follow Aktif</span>
             </div>
-            <span id="timeReadout" class="text-xs font-mono text-amber-400">00:00.0 / 00:12.0</span>
+            <span id="timeReadout" class="text-xs font-mono text-amber-400 shrink-0">00:00.0 / 00:12.0</span>
           </div>
 
-          <!-- Canvas Wrapper -->
-          <div class="relative rounded-2xl overflow-hidden border border-line bg-black shadow-2xl shadow-black/60 w-full max-w-[295px] aspect-[9/16]">
+          <div class="relative rounded-2xl overflow-hidden border border-line bg-black shadow-2xl shadow-black/60 w-full max-w-[300px] aspect-[9/16]">
             <canvas id="previewCanvas" width="540" height="960" class="w-full h-full block"></canvas>
-            <div id="exportOverlay" class="hidden absolute inset-0 bg-obsidian/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+            <div id="exportOverlay" class="hidden absolute inset-0 bg-obsidian/85 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
               <i data-lucide="loader-2" class="w-8 h-8 text-purple-400 animate-spin mb-2"></i>
-              <div class="text-sm font-bold">Merender Video Klip...</div>
+              <div class="text-sm font-bold">Merender Klip MP4...</div>
               <div id="exportPct" class="text-xs text-amber-400 font-mono mt-1">0%</div>
               <div class="w-full h-2 bg-surface rounded-full overflow-hidden mt-3">
                 <div id="exportBar" class="h-full grad-btn w-0 transition-all duration-150"></div>
               </div>
-              <p class="text-[11px] text-slate-400 mt-2">Menyimpan subtitle, hook, ilustrasi & audio...</p>
+              <p class="text-[11px] text-slate-400 mt-2">Kamera mengikuti wajah, membakar subtitle & audio asli.</p>
             </div>
           </div>
 
-          <!-- Playback & Trim Controls -->
           <div class="w-full max-w-[440px] mt-4 space-y-3">
             <div class="flex items-center gap-2.5">
               <button id="btnPlayPause" class="w-10 h-10 rounded-xl grad-btn flex items-center justify-center text-white shrink-0 transition shadow-lg shadow-purple-500/20">
@@ -266,55 +300,42 @@
               </button>
               <a id="downloadLink" class="hidden py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold items-center justify-center gap-2 transition" download="opus-klip-pendek.mp4">
                 <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                Simpan Video
+                Simpan MP4
               </a>
             </div>
-            <p class="text-[11px] text-center text-slate-400">
-              Export berjalan langsung di browser via <code class="text-slate-300">MediaRecorder</code> (dengan audio asli video).
-            </p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB: CLIPS AI -->
+    <!-- TAB 2: CLIPS AI -->
     <section id="view-clips" class="hidden space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 glass rounded-2xl p-4">
         <div>
-          <h2 class="text-lg font-bold tracking-tight">Hasil Analisis Multi-Klip Viral (ala Opus Clip)</h2>
-          <p id="clipsSubtitle" class="text-xs text-slate-400 mt-0.5">Setiap video dipecah otomatis menjadi beberapa potongan berdasarkan energi audio & hook viral.</p>
+          <h2 class="text-lg font-bold tracking-tight">Daftar Potongan Viral & Skor Hook</h2>
+          <p id="clipsSubtitle" class="text-xs text-slate-400 mt-0.5">Upload video (hingga 2 jam) & file .SRT/.VTT untuk hasil 30 klip dengan teks & timestamp 100% akurat.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select id="clipCountSelect" class="bg-surface border border-line rounded-lg px-2.5 py-2 text-xs outline-none focus:border-purple-500">
-            <option value="3">3 Klip</option>
-            <option value="4" selected>4 Klip</option>
-            <option value="5">5 Klip</option>
-            <option value="6">6 Klip</option>
-          </select>
-          <select id="clipLenSelect" class="bg-surface border border-line rounded-lg px-2.5 py-2 text-xs outline-none focus:border-purple-500">
-            <option value="15">±15 dtk</option>
-            <option value="30" selected>±30 dtk</option>
-            <option value="45">±45 dtk</option>
-          </select>
+          <input id="clipSearchInput" type="text" placeholder="Cari judul/kata klip..." class="bg-surface border border-line rounded-lg px-3 py-2 text-xs outline-none focus:border-purple-500 w-44" />
           <button id="btnReanalyze" class="py-2 px-4 rounded-xl grad-btn text-xs font-bold flex items-center gap-2">
             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-            Analisis Viral AI
+            Analisis Ulang
           </button>
         </div>
       </div>
       <div id="clipsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
-    <!-- TAB: SETTINGS -->
+    <!-- TAB 3: SETTINGS -->
     <section id="view-settings" class="hidden max-w-2xl mx-auto space-y-4">
       <div class="glass rounded-2xl p-5 space-y-4">
         <div>
           <h2 class="text-lg font-bold flex items-center gap-2">
             <i data-lucide="key-round" class="w-5 h-5 text-purple-400"></i>
-            Integrasi Gemini AI (Opsional)
+            Integrasi Gemini AI (`gemini-3.5-flash-lite`)
           </h2>
           <p class="text-xs text-slate-400 mt-1">
-            Aplikasi sudah bekerja penuh tanpa API Key. Masukkan <strong>Gemini API Key</strong> jika ingin tombol <em>AI Hook & Caption</em> menghasilkan judul hook, kata kunci ilustrasi, dan caption sosial media langsung dari Gemini. Key hanya disimpan di browser lokalmu.
+            Digunakan untuk menganalisis transkrip 2 jam secara bertahap (chunking otomatis) guna menemukan hingga <strong>30 klip paling viral</strong> lengkap dengan judul hook, skor, alasan, dan caption.
           </p>
         </div>
         <div>
@@ -330,103 +351,163 @@
       </div>
 
       <div class="glass rounded-2xl p-5 space-y-2 text-xs text-slate-300 leading-relaxed">
-        <div class="font-bold text-sm text-white mb-1">Cara Pakai Tercepat</div>
-        <p>1. Biarkan di <strong>Mode Demo</strong> dulu lalu tekan tombol <strong>Play</strong> untuk melihat animasi subtitle karaoke, banner hook, dan kartu ilustrasi.</p>
-        <p>2. Seret video aslimu (.mp4 / .mov / .webm) ke kotak <strong>Sumber Video</strong>, atur teks narasi atau klik <strong>Cari Momen Viral</strong>.</p>
-        <p>3. Pilih gaya warna subtitle, atur durasi potong, lalu klik <strong>Export Klip Pendek (.mp4)</strong> untuk mengunduh hasilnya.</p>
+        <div class="font-bold text-sm text-white mb-1">Alur Terbaik untuk Video 2 Jam → 30 Klip</div>
+        <p>1. <strong>Seret file MP4 video 2 jam</strong> (browser membacanya langsung dari disk tanpa upload lambat).</p>
+        <p>2. <strong>Import file `.SRT` / `.VTT`</strong> (bisa diunduh dari YouTube Studio → *Subtitles* → *Download .srt*, atau dari CapCut / Whisper).</p>
+        <p>3. Pilih <strong>30 Klip</strong> lalu klik <strong>Pecah Jadi Banyak Klip AI</strong> — progress bar atas akan menampilkan <strong>% analisis tiap bagian transkrip</strong> hingga selesai.</p>
+        <p>4. Klik <strong>Edit di Studio</strong> atau <strong>Export MP4</strong> pada tiap klip — mode <strong>Auto Face Follow</strong> akan otomatis menjaga wajah pembicara tetap di tengah frame 9:16.</p>
       </div>
     </section>
 
   </main>
 
-  <!-- Hidden Video Element -->
   <video id="sourceVideo" playsinline crossorigin="anonymous" class="hidden"></video>
-
-  <!-- Toast Container -->
+  <canvas id="trackCanvas" width="80" height="45" class="hidden"></canvas>
   <div id="toastWrap" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
-    // Safe storage helpers
-    function safeGet(k, fallback = '') {
-      try { return localStorage.getItem(k) || fallback; } catch { return fallback; }
-    }
-    function safeSet(k, v) {
-      try { localStorage.setItem(k, v); } catch {}
-    }
+    function safeGet(k, fb = '') { try { return localStorage.getItem(k) || fb; } catch { return fb; } }
+    function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
-    // Toast notification (no alert/confirm/prompt)
     function showToast(msg, type = 'info') {
       const wrap = document.getElementById('toastWrap');
       const el = document.createElement('div');
-      const colors = {
+      const cls = {
         info: 'bg-panel border-purple-500/40 text-slate-100',
-        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100',
-        error: 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-500/50 text-rose-100'
       };
-      el.className = `toast-enter px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md ${colors[type] || colors.info}`;
+      el.className = `toast-enter px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl ${cls[type] || cls.info}`;
       el.textContent = msg;
       wrap.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3200);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 3400);
+    }
+
+    function setGlobalProgress(visible, pct = 0, text = '', detail = '') {
+      const card = document.getElementById('globalProgressCard');
+      if (!visible) { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById('globalProgressPct').textContent = `${clamped}%`;
+      document.getElementById('globalProgressBar').style.width = `${clamped}%`;
+      if (text) document.getElementById('globalProgressText').textContent = text;
+      document.getElementById('globalProgressDetail').textContent = detail;
     }
 
     const PRESETS = {
-      hormozi: { name: 'Hormozi Yellow', primary: '#FFFFFF', highlight: '#FFD700', stroke: '#000000', badgeBg: '#FACC15', badgeText: '#090D16' },
-      neon:    { name: 'Neon Green',     primary: '#FFFFFF', highlight: '#33FF55', stroke: '#000000', badgeBg: '#22C55E', badgeText: '#052E16' },
-      orange:  { name: 'Tech Orange',    primary: '#FFFFFF', highlight: '#FF8800', stroke: '#000000', badgeBg: '#F97316', badgeText: '#0F172A' },
-      minimal: { name: 'Putih Minimalis',primary: '#E2E8F0', highlight: '#FFFFFF', stroke: '#111827', badgeBg: '#F8FAFC', badgeText: '#0F172A' },
+      hormozi: { primary: '#FFFFFF', highlight: '#FFD700', stroke: '#000000', badgeBg: '#FACC15', badgeText: '#090D16' },
+      neon:    { primary: '#FFFFFF', highlight: '#33FF55', stroke: '#000000', badgeBg: '#22C55E', badgeText: '#052E16' },
+      orange:  { primary: '#FFFFFF', highlight: '#FF8800', stroke: '#000000', badgeBg: '#F97316', badgeText: '#0F172A' },
+      minimal: { primary: '#E2E8F0', highlight: '#FFFFFF', stroke: '#111827', badgeBg: '#F8FAFC', badgeText: '#0F172A' },
     };
-
-    const DEMO_SCRIPT = 'Rahasia bikin video pendek viral itu ada di tiga detik pertama! Jangan mulai dengan basa-basi panjang, langsung lempar hook yang bikin penasaran dan tampilkan subtitle kontras tinggi.';
+    const DEMO_SCRIPT = 'Rahasia bikin video pendek viral itu ada di tiga detik pertama! Langsung tampilkan hook kuat, fokus kamera di wajah pembicara, dan pakai subtitle yang pas.';
 
     const state = {
-      mode: 'demo', // 'demo' | 'video'
+      mode: 'demo',
       playing: false,
       currentTime: 0,
       duration: 12,
       trimStart: 0,
       trimEnd: 12,
       preset: 'hormozi',
-      framing: 'blur',
+      framing: 'face',
+      faceZoom: 1.18,
+      manualPan: 0,
+      showFaceBox: false,
       subPos: 'bottom',
       showHook: true,
       showIll: true,
       showProgress: true,
-      hookTitle: '3 RAHASIA VIDEO PENDEK VIRAL',
+      hookTitle: '3 RAHASIA VIDEO VIRAL',
       illKeyword: 'RETENSI 3 DETIK',
-      customIllImg: null,
       words: [],
+      srtCues: [], // [{start, end, text}]
       clips: [],
       isExporting: false,
       lastTick: 0,
       rafId: null,
       activeVideoUrl: null,
       apiKey: safeGet('opus_gemini_key').trim(),
-      audioPeaks: null,
-      activeFile: null,
+      // Face tracker smoothed coords (0..1 normalized)
+      trackX: 0.5,
+      trackY: 0.42,
+      targetTrackX: 0.5,
+      targetTrackY: 0.42,
+      lastDetectAt: 0,
+      trackerModeLabel: 'Menunggu video',
+      nativeFaceDetector: null,
+      prevFrameData: null,
     };
+
+    try {
+      if ('FaceDetector' in window) {
+        state.nativeFaceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+      }
+    } catch {}
 
     const canvas = document.getElementById('previewCanvas');
     const ctx = canvas.getContext('2d');
     const videoEl = document.getElementById('sourceVideo');
+    const trackCanvas = document.getElementById('trackCanvas');
+    const trackCtx = trackCanvas.getContext('2d', { willReadFrequently: true });
+
+    function fmtTime(sec) {
+      sec = Math.max(0, Number(sec) || 0);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const ms = Math.floor((sec % 1) * 10);
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${ms}`;
+    }
+
+    function parseTimestampToSec(ts) {
+      const clean = ts.trim().replace(',', '.');
+      const parts = clean.split(':').map(Number);
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return Number(clean) || 0;
+    }
+
+    function parseSRT(raw) {
+      const text = raw.replace(/\r/g, '').replace(/^WEBVTT.*$/gm, '');
+      const blocks = text.split(/\n{2,}/);
+      const cues = [];
+      for (const b of blocks) {
+        const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+        const timeIdx = lines.findIndex(l => l.includes('-->'));
+        if (timeIdx === -1) continue;
+        const [stRaw, enRaw] = lines[timeIdx].split('-->');
+        const start = parseTimestampToSec(stRaw);
+        const end = parseTimestampToSec((enRaw || '').split(' ')[0]);
+        const caption = lines.slice(timeIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+        if (caption && end > start) cues.push({ start, end, text: caption });
+      }
+      return cues;
+    }
+
+    function buildWordsFromCues(cues, clipStart, clipEnd) {
+      const words = [];
+      const relevant = cues.filter(c => c.end >= clipStart && c.start <= clipEnd);
+      for (const c of relevant) {
+        const tokens = c.text.split(/\s+/).filter(Boolean);
+        if (!tokens.length) continue;
+        const s = Math.max(clipStart, c.start);
+        const e = Math.min(clipEnd, c.end);
+        const step = Math.max(0.08, (e - s) / tokens.length);
+        tokens.forEach((w, i) => {
+          words.push({ word: w, start: s + i * step, end: s + (i + 1) * step });
+        });
+      }
+      return words;
+    }
 
     function tokenizeScript(text, startSec, endSec) {
       const clean = (text || '').trim().split(/\s+/).filter(Boolean);
       if (!clean.length) return [];
       const dur = Math.max(1, endSec - startSec);
       const step = dur / clean.length;
-      return clean.map((w, i) => ({
-        word: w,
-        start: startSec + i * step,
-        end: startSec + (i + 1) * step
-      }));
-    }
-
-    function fmtTime(sec) {
-      sec = Math.max(0, Number(sec) || 0);
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      const ms = Math.floor((sec % 1) * 10);
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${ms}`;
+      return clean.map((w, i) => ({ word: w, start: startSec + i * step, end: startSec + (i + 1) * step }));
     }
 
     function roundRect(c, x, y, w, h, r) {
@@ -445,69 +526,114 @@
       let cur = '';
       for (const w of words) {
         const test = cur ? `${cur} ${w}` : w;
-        if (c.measureText(test).width > maxWidth && cur) {
-          lines.push(cur);
-          cur = w;
-        } else {
-          cur = test;
-        }
+        if (c.measureText(test).width > maxWidth && cur) { lines.push(cur); cur = w; }
+        else cur = test;
       }
       if (cur) lines.push(cur);
       return lines;
     }
 
+    // Real-time speaker / face tracking (Native FaceDetector + skin-tone/motion fallback)
+    async function detectSpeakerCenter(nowMs) {
+      if (state.mode !== 'video' || videoEl.readyState < 2 || state.framing !== 'face') return;
+      if (nowMs - state.lastDetectAt < 180) return;
+      state.lastDetectAt = nowMs;
+
+      if (Math.abs(state.manualPan) > 0.02) {
+        state.targetTrackX = 0.5 + state.manualPan * 0.35;
+        state.trackerModeLabel = 'Fokus Manual';
+        return;
+      }
+
+      // 1. Native FaceDetector API (Chrome / Edge desktop)
+      if (state.nativeFaceDetector) {
+        try {
+          const faces = await state.nativeFaceDetector.detect(videoEl);
+          if (faces && faces.length) {
+            faces.sort((a, b) => (b.boundingBox.width * b.boundingBox.height) - (a.boundingBox.width * a.boundingBox.height));
+            const bb = faces[0].boundingBox;
+            const vw = videoEl.videoWidth || 1;
+            const vh = videoEl.videoHeight || 1;
+            state.targetTrackX = (bb.x + bb.width * 0.5) / vw;
+            state.targetTrackY = (bb.y + bb.height * 0.42) / vh;
+            state.trackerModeLabel = 'AI FaceDetector Aktif';
+            return;
+          }
+        } catch {}
+      }
+
+      // 2. Fallback: skin-tone + frame motion weighted centroid (works in ALL browsers)
+      const tw = trackCanvas.width, th = trackCanvas.height;
+      trackCtx.drawImage(videoEl, 0, 0, tw, th);
+      const data = trackCtx.getImageData(0, 0, tw, th).data;
+      let sumW = 0, sumX = 0, sumY = 0;
+      const prev = state.prevFrameData;
+
+      for (let y = 0; y < th; y++) {
+        for (let x = 0; x < tw; x++) {
+          const idx = (y * tw + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          // Basic skin-tone likelihood (universal warm range)
+          const isSkin = r > 70 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 12;
+          let motion = 0;
+          if (prev) {
+            motion = (Math.abs(r - prev[idx]) + Math.abs(g - prev[idx + 1]) + Math.abs(b - prev[idx + 2])) / 3;
+          }
+          // Prefer upper-center portrait region slightly
+          const centerBias = 1.0 - Math.abs((x / tw) - 0.5) * 0.5;
+          const w = ((isSkin ? 2.4 : 0) + (motion > 14 ? 1.8 : 0)) * centerBias;
+          if (w > 0.5) {
+            sumW += w;
+            sumX += (x / tw) * w;
+            sumY += (y / th) * w;
+          }
+        }
+      }
+      state.prevFrameData = new Uint8ClampedArray(data);
+      if (sumW > 8) {
+        state.targetTrackX = Math.max(0.18, Math.min(0.82, sumX / sumW));
+        state.targetTrackY = Math.max(0.22, Math.min(0.68, sumY / sumW));
+        state.trackerModeLabel = 'Smart Motion & Face Follow';
+      } else {
+        state.trackerModeLabel = 'Auto Center Aktif';
+      }
+    }
+
     function drawDemoBackground(t) {
       const W = canvas.width, H = canvas.height;
-      // Rich cinematic gradient
       const g = ctx.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, '#13162b');
-      g.addColorStop(0.5, '#1d1438');
-      g.addColorStop(1, '#090d18');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      g.addColorStop(0, '#13162b'); g.addColorStop(0.5, '#1d1438'); g.addColorStop(1, '#090d18');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-      // Subtle animated glowing orbs
-      const ox1 = W * 0.25 + Math.sin(t * 0.8) * 50;
-      const oy1 = H * 0.30 + Math.cos(t * 0.6) * 35;
-      const r1 = ctx.createRadialGradient(ox1, oy1, 10, ox1, oy1, 240);
-      r1.addColorStop(0, 'rgba(168, 85, 247, 0.35)');
-      r1.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = r1;
-      ctx.fillRect(0, 0, W, H);
+      const ox = W * 0.5 + Math.sin(t * 0.9) * 55;
+      const oy = H * 0.42;
+      const rad = ctx.createRadialGradient(ox, oy, 16, ox, oy, 220);
+      rad.addColorStop(0, 'rgba(168,85,247,0.34)'); rad.addColorStop(1, 'rgba(168,85,247,0)');
+      ctx.fillStyle = rad; ctx.fillRect(0, 0, W, H);
 
-      const ox2 = W * 0.78 + Math.cos(t * 0.7) * 45;
-      const oy2 = H * 0.62 + Math.sin(t * 0.9) * 40;
-      const r2 = ctx.createRadialGradient(ox2, oy2, 10, ox2, oy2, 220);
-      r2.addColorStop(0, 'rgba(99, 102, 241, 0.32)');
-      r2.addColorStop(1, 'rgba(99, 102, 241, 0)');
-      ctx.fillStyle = r2;
-      ctx.fillRect(0, 0, W, H);
-
-      // Stylized studio subject frame
-      const fw = 420, fh = 250;
-      const fx = (W - fw) / 2, fy = (H - fh) / 2 - 40;
+      // Stylized speaker head silhouette following smooth camera
       ctx.save();
-      roundRect(ctx, fx, fy, fw, fh, 20);
-      ctx.fillStyle = 'rgba(15, 20, 36, 0.85)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.7)';
       ctx.lineWidth = 2;
-      ctx.stroke();
+      if (state.showFaceBox) ctx.strokeRect(W / 2 - 75, H * 0.31, 150, 175);
 
-      // Audio wave bars inside demo frame
-      const bars = 24;
-      const barW = 8, gap = 6;
-      const startX = W / 2 - ((bars * (barW + gap)) - gap) / 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.beginPath(); ctx.arc(W / 2, H * 0.39, 54, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(W / 2, H * 0.56, 95, 65, 0, Math.PI, 0, true); ctx.fill();
+
+      // Audio wave bars
+      const bars = 18, bw = 8, gap = 6;
+      const sx = W / 2 - ((bars * (bw + gap)) - gap) / 2;
       for (let i = 0; i < bars; i++) {
-        const amp = 18 + Math.abs(Math.sin(t * 5.2 + i * 0.45)) * 72;
-        ctx.fillStyle = i % 3 === 0 ? '#a855f7' : (i % 2 === 0 ? '#6366f1' : '#fbbf24');
-        roundRect(ctx, startX + i * (barW + gap), fy + fh / 2 - amp / 2, barW, amp, 4);
+        const amp = 12 + Math.abs(Math.sin(t * 5 + i * 0.5)) * 42;
+        ctx.fillStyle = i % 2 === 0 ? '#a855f7' : '#fbbf24';
+        roundRect(ctx, sx + i * (bw + gap), H * 0.64 - amp / 2, bw, amp, 4);
         ctx.fill();
       }
       ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.font = '600 14px Inter, sans-serif';
+      ctx.font = '600 13px Inter, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('PREVIEW DEMO • SERET VIDEO ASLIMU DI KIRI', W / 2, fy + fh - 22);
+      ctx.fillText('DEMO FACE FOLLOW • SERET VIDEO 2 JAM DI KIRI', W / 2, H * 0.72);
       ctx.restore();
     }
 
@@ -519,23 +645,42 @@
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
 
-      if (state.framing === 'crop') {
+      if (state.framing === 'blur') {
+        ctx.save();
+        ctx.filter = 'blur(22px) brightness(0.62)';
+        const bgS = Math.max(W / vw, H / vh) * 1.1;
+        ctx.drawImage(videoEl, (W - vw * bgS) / 2, (H - vh * bgS) / 2, vw * bgS, vh * bgS);
+        ctx.restore();
+        const fgS = Math.min(W / vw, H / vh);
+        ctx.drawImage(videoEl, (W - vw * fgS) / 2, (H - vh * fgS) / 2, vw * fgS, vh * fgS);
+      } else if (state.framing === 'crop') {
         const scale = Math.max(W / vw, H / vh);
         const dw = vw * scale, dh = vh * scale;
         ctx.drawImage(videoEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
       } else {
-        // Blur background
-        ctx.save();
-        ctx.filter = 'blur(22px) brightness(0.62)';
-        const bgScale = Math.max(W / vw, H / vh) * 1.1;
-        const bw = vw * bgScale, bh = vh * bgScale;
-        ctx.drawImage(videoEl, (W - bw) / 2, (H - bh) / 2, bw, bh);
-        ctx.restore();
+        // Auto Face Follow with damped camera pan + zoom
+        state.trackX += (state.targetTrackX - state.trackX) * 0.08;
+        state.trackY += (state.targetTrackY - state.trackY) * 0.08;
 
-        // Foreground fit
-        const fgScale = Math.min(W / vw, H / vh);
-        const fw = vw * fgScale, fh = vh * fgScale;
-        ctx.drawImage(videoEl, (W - fw) / 2, (H - fh) / 2, fw, fh);
+        const baseScale = Math.max(W / vw, H / vh);
+        const scale = baseScale * state.faceZoom;
+        const dw = vw * scale, dh = vh * scale;
+
+        let dx = W / 2 - state.trackX * dw;
+        let dy = H * 0.42 - state.trackY * dh;
+        dx = Math.min(0, Math.max(W - dw, dx));
+        dy = Math.min(0, Math.max(H - dh, dy));
+        ctx.drawImage(videoEl, dx, dy, dw, dh);
+
+        if (state.showFaceBox) {
+          const fx = dx + state.trackX * dw;
+          const fy = dy + state.trackY * dh;
+          ctx.save();
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(fx - 70, fy - 80, 140, 160);
+          ctx.restore();
+        }
       }
     }
 
@@ -547,135 +692,76 @@
       ctx.globalAlpha = alpha;
       ctx.font = '800 22px Inter, sans-serif';
       const lines = wrapTextLines(ctx, state.hookTitle.toUpperCase(), 410).slice(0, 2);
-      const bh = 32 + lines.length * 30;
-      const bw = 460;
-      const bx = (W - bw) / 2, by = 78;
-
+      const bh = 30 + lines.length * 29;
+      const bw = 456;
+      const bx = (W - bw) / 2, by = 72;
       roundRect(ctx, bx, by, bw, bh, 18);
-      ctx.fillStyle = preset.badgeBg;
-      ctx.fill();
-
-      ctx.fillStyle = preset.badgeText;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, W / 2, by + bh / 2 + (idx - (lines.length - 1) / 2) * 30);
-      });
+      ctx.fillStyle = preset.badgeBg; ctx.fill();
+      ctx.fillStyle = preset.badgeText; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      lines.forEach((line, idx) => ctx.fillText(line, W / 2, by + bh / 2 + (idx - (lines.length - 1) / 2) * 29));
       ctx.restore();
     }
 
     function drawIllustrationCard(relT, clipDur, preset) {
-      if (!state.showIll) return;
-      const start = Math.min(3.4, clipDur * 0.25);
+      if (!state.showIll || !state.illKeyword.trim()) return;
+      const start = Math.min(3.4, clipDur * 0.22);
       const end = Math.min(clipDur - 0.5, start + 3.5);
       if (relT < start || relT > end) return;
-
-      let alpha = 1;
-      if (relT < start + 0.35) alpha = (relT - start) / 0.35;
-      else if (relT > end - 0.35) alpha = (end - relT) / 0.35;
-
-      const W = canvas.width;
+      const alpha = relT < start + 0.3 ? (relT - start) / 0.3 : (relT > end - 0.3 ? (end - relT) / 0.3 : 1);
+      const W = canvas.width, cw = 420, ch = 122, cx = (W - cw) / 2, cy = 84;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-
-      if (state.customIllImg) {
-        const iw = state.customIllImg.width, ih = state.customIllImg.height;
-        const scale = Math.min(380 / iw, 210 / ih);
-        const dw = iw * scale, dh = ih * scale;
-        const dx = (W - dw) / 2, dy = 88;
-        roundRect(ctx, dx - 6, dy - 6, dw + 12, dh + 12, 16);
-        ctx.fillStyle = 'rgba(10,12,20,0.75)';
-        ctx.fill();
-        ctx.drawImage(state.customIllImg, dx, dy, dw, dh);
-      } else if (state.illKeyword.trim()) {
-        const cw = 420, ch = 128, cx = (W - cw) / 2, cy = 88;
-        roundRect(ctx, cx, cy, cw, ch, 20);
-        ctx.fillStyle = 'rgba(14, 18, 30, 0.9)';
-        ctx.fill();
-        ctx.strokeStyle = preset.badgeBg;
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        // Left accent bar
-        roundRect(ctx, cx + 18, cy + 20, 8, ch - 40, 4);
-        ctx.fillStyle = preset.badgeBg;
-        ctx.fill();
-
-        // Badge
-        roundRect(ctx, cx + 40, cy + 20, 128, 24, 8);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.fill();
-        ctx.fillStyle = preset.badgeBg;
-        ctx.font = '800 11px Inter, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('POIN UTAMA', cx + 52, cy + 36);
-
-        // Main keyword
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '900 28px Inter, sans-serif';
-        ctx.fillText(state.illKeyword.toUpperCase().slice(0, 20), cx + 40, cy + 84);
-      }
+      roundRect(ctx, cx, cy, cw, ch, 20);
+      ctx.fillStyle = 'rgba(14,18,30,0.9)'; ctx.fill();
+      ctx.strokeStyle = preset.badgeBg; ctx.lineWidth = 3; ctx.stroke();
+      roundRect(ctx, cx + 18, cy + 18, 8, ch - 36, 4);
+      ctx.fillStyle = preset.badgeBg; ctx.fill();
+      ctx.fillStyle = preset.badgeBg; ctx.font = '800 11px Inter, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('POIN UTAMA', cx + 40, cy + 38);
+      ctx.fillStyle = '#FFFFFF'; ctx.font = '900 28px Inter, sans-serif';
+      ctx.fillText(state.illKeyword.toUpperCase().slice(0, 20), cx + 40, cy + 82);
       ctx.restore();
     }
 
     function drawKaraokeSubtitles(absT, preset) {
       if (!state.words.length) return;
-      const chunkSize = 4;
       let activeIdx = -1;
       for (let i = 0; i < state.words.length; i++) {
-        if (absT >= state.words[i].start && absT <= state.words[i].end) {
-          activeIdx = i;
-          break;
-        }
+        if (absT >= state.words[i].start && absT <= state.words[i].end) { activeIdx = i; break; }
       }
-      if (activeIdx === -1) {
-        if (absT >= state.words[state.words.length - 1].end) activeIdx = state.words.length - 1;
-        else return;
-      }
+      if (activeIdx === -1) return;
 
-      const chunkStart = Math.floor(activeIdx / chunkSize) * chunkSize;
-      const chunk = state.words.slice(chunkStart, chunkStart + chunkSize);
-
+      const chunkSize = 4;
+      const cStart = Math.floor(activeIdx / chunkSize) * chunkSize;
+      const chunk = state.words.slice(cStart, cStart + chunkSize);
       const W = canvas.width, H = canvas.height;
-      const y = state.subPos === 'center' ? H * 0.56 : H - 185;
+      const y = state.subPos === 'center' ? H * 0.56 : H - 180;
 
       ctx.save();
-      ctx.font = '900 36px Inter, sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-
+      ctx.font = '900 35px Inter, sans-serif';
+      ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       const texts = chunk.map(w => w.word.toUpperCase());
-      const gap = 20;
+      const gap = 18;
       const widths = texts.map(t => ctx.measureText(t).width);
       const totalW = widths.reduce((a, b) => a + b, 0) + gap * (texts.length - 1);
-
       let cursorX = (W - totalW) / 2;
-      if (totalW > W - 50) {
-        const scale = (W - 50) / totalW;
-        ctx.translate(W / 2, y);
-        ctx.scale(scale, scale);
-        cursorX = -totalW / 2;
+      if (totalW > W - 52) {
+        const sc = (W - 52) / totalW;
+        ctx.translate(W / 2, y); ctx.scale(sc, sc); cursorX = -totalW / 2;
       } else {
         ctx.translate(0, y);
       }
-
       for (let i = 0; i < chunk.length; i++) {
-        const isActive = (chunkStart + i) === activeIdx;
-        const wordText = texts[i];
-        const cx = cursorX + widths[i] / 2;
-
+        const isAct = (cStart + i) === activeIdx;
         ctx.save();
-        ctx.translate(cx, 0);
-        if (isActive) ctx.scale(1.12, 1.12);
+        ctx.translate(cursorX + widths[i] / 2, 0);
+        if (isAct) ctx.scale(1.1, 1.1);
         ctx.textAlign = 'center';
-        ctx.lineWidth = 10;
-        ctx.strokeStyle = preset.stroke;
-        ctx.strokeText(wordText, 0, 0);
-        ctx.fillStyle = isActive ? preset.highlight : preset.primary;
-        ctx.fillText(wordText, 0, 0);
+        ctx.lineWidth = 10; ctx.strokeStyle = preset.stroke;
+        ctx.strokeText(texts[i], 0, 0);
+        ctx.fillStyle = isAct ? preset.highlight : preset.primary;
+        ctx.fillText(texts[i], 0, 0);
         ctx.restore();
-
         cursorX += widths[i] + gap;
       }
       ctx.restore();
@@ -685,22 +771,18 @@
       if (!state.showProgress) return;
       const W = canvas.width, H = canvas.height;
       const pct = Math.max(0, Math.min(1, relT / Math.max(0.1, clipDur)));
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(0, H - 10, W, 10);
-      ctx.fillStyle = preset.badgeBg;
-      ctx.fillRect(0, H - 10, W * pct, 10);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H - 10, W, 10);
+      ctx.fillStyle = preset.badgeBg; ctx.fillRect(0, H - 10, W * pct, 10);
     }
 
-    function renderFrame() {
+    function renderFrame(now) {
+      detectSpeakerCenter(now);
       const preset = PRESETS[state.preset] || PRESETS.hormozi;
       const clipDur = Math.max(0.5, state.trimEnd - state.trimStart);
       const relT = Math.max(0, state.currentTime - state.trimStart);
 
-      if (state.mode === 'video' && videoEl.readyState >= 2) {
-        drawRealVideoBackground();
-      } else {
-        drawDemoBackground(state.currentTime);
-      }
+      if (state.mode === 'video' && videoEl.readyState >= 2) drawRealVideoBackground();
+      else drawDemoBackground(state.currentTime);
 
       drawIllustrationCard(relT, clipDur, preset);
       drawHookBanner(relT, preset);
@@ -708,6 +790,9 @@
       drawProgressBar(relT, clipDur, preset);
 
       document.getElementById('timeReadout').textContent = `${fmtTime(relT)} / ${fmtTime(clipDur)}`;
+      document.getElementById('trackerBadge').textContent = state.framing === 'face'
+        ? state.trackerModeLabel
+        : (state.framing === 'blur' ? 'Blur Sinematik Utuh' : 'Crop Tengah 9:16');
     }
 
     function loop(now) {
@@ -719,21 +804,14 @@
         if (state.mode === 'video') {
           state.currentTime = videoEl.currentTime;
           if (state.currentTime >= state.trimEnd) {
-            if (state.isExporting) {
-              finishExport();
-            } else {
-              videoEl.currentTime = state.trimStart;
-              state.currentTime = state.trimStart;
-            }
+            if (state.isExporting) finishExport();
+            else { videoEl.currentTime = state.trimStart; state.currentTime = state.trimStart; }
           }
         } else {
           state.currentTime += dt;
           if (state.currentTime >= state.trimEnd) {
-            if (state.isExporting) {
-              finishExport();
-            } else {
-              state.currentTime = state.trimStart;
-            }
+            if (state.isExporting) finishExport();
+            else state.currentTime = state.trimStart;
           }
         }
         document.getElementById('seekSlider').value = state.currentTime;
@@ -746,13 +824,12 @@
         document.getElementById('exportBar').style.width = `${Math.max(0, pct)}%`;
       }
 
-      renderFrame();
+      renderFrame(now);
       state.rafId = requestAnimationFrame(loop);
     }
 
     function syncPlayIcon() {
-      const icon = document.getElementById('playIcon');
-      icon.setAttribute('data-lucide', state.playing ? 'pause' : 'play');
+      document.getElementById('playIcon').setAttribute('data-lucide', state.playing ? 'pause' : 'play');
       lucide.createIcons();
     }
 
@@ -760,13 +837,9 @@
       state.playing = !state.playing;
       if (state.mode === 'video') {
         if (state.playing) {
-          if (videoEl.currentTime < state.trimStart || videoEl.currentTime >= state.trimEnd) {
-            videoEl.currentTime = state.trimStart;
-          }
+          if (videoEl.currentTime < state.trimStart || videoEl.currentTime >= state.trimEnd) videoEl.currentTime = state.trimStart;
           videoEl.play().catch(() => {});
-        } else {
-          videoEl.pause();
-        }
+        } else videoEl.pause();
       }
       syncPlayIcon();
     }
@@ -783,361 +856,17 @@
       if (state.trimStart >= state.trimEnd) state.trimStart = Math.max(0, state.trimEnd - 1);
       ts.value = state.trimStart;
       te.value = state.trimEnd;
-      document.getElementById('trimStartLabel').textContent = `${state.trimStart.toFixed(1)}s`;
-      document.getElementById('trimEndLabel').textContent = `${state.trimEnd.toFixed(1)}s`;
+      document.getElementById('trimStartLabel').textContent = fmtTime(state.trimStart);
+      document.getElementById('trimEndLabel').textContent = fmtTime(state.trimEnd);
     }
 
-    async function analyzeVideoAudioEnergy(file) {
-      if (!file || file.size > 180 * 1024 * 1024) return null; // skip decode >180MB supaya browser tetap ringan
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        const arrBuf = await file.arrayBuffer();
-        const actx = new AudioCtx();
-        const decoded = await actx.decodeAudioData(arrBuf);
-        const channel = decoded.getChannelData(0);
-        const sr = decoded.sampleRate;
-        const binCount = Math.max(10, Math.floor(decoded.duration));
-        const binSize = Math.max(1, Math.floor(channel.length / binCount));
-        const rms = [];
-        let maxRms = 0;
-        for (let i = 0; i < binCount; i++) {
-          let sum = 0;
-          const start = i * binSize;
-          const end = Math.min(channel.length, start + binSize);
-          const step = Math.max(1, Math.floor((end - start) / 1000));
-          let cnt = 0;
-          for (let j = start; j < end; j += step) {
-            sum += channel[j] * channel[j];
-            cnt++;
-          }
-          const val = Math.sqrt(sum / Math.max(1, cnt));
-          rms.push(val);
-          if (val > maxRms) maxRms = val;
-        }
-        try { actx.close(); } catch {}
-        return maxRms > 0 ? rms.map(v => v / maxRms) : null;
-      } catch {
-        return null;
-      }
-    }
-
-    function pickBestSegmentsFromAudio(dur, count, targetLen, peaks, baseScript) {
-      const len = Math.min(dur, Math.max(4, Math.min(targetLen, dur / Math.max(1, count * 0.65))));
-      const windows = [];
-      const stride = Math.max(1, Math.floor((dur - len) / 24));
-      for (let t = 0; t <= Math.max(0, dur - len); t += stride) {
-        const end = Math.min(dur, t + len);
-        let energy = 0.55;
-        if (peaks && peaks.length) {
-          const sIdx = Math.min(peaks.length - 1, Math.floor(t));
-          const eIdx = Math.min(peaks.length, Math.max(sIdx + 1, Math.ceil(end)));
-          let sum = 0;
-          for (let k = sIdx; k < eIdx; k++) sum += peaks[k];
-          energy = sum / Math.max(1, eIdx - sIdx);
-        } else {
-          // Spread nicely when audio waveform isn't decoded
-          energy = t === 0 ? 0.88 : (0.6 + 0.25 * Math.sin(t * 0.5));
-        }
-        const hookBonus = t < 2 ? 0.14 : 0;
-        const score = Math.min(9.8, Math.max(7.4, Number((7.2 + energy * 2.2 + hookBonus).toFixed(1))));
-        windows.push({ start: Number(t.toFixed(1)), end: Number(end.toFixed(1)), score, energy });
-      }
-      windows.sort((a, b) => b.score - a.score);
-
-      const selected = [];
-      for (const w of windows) {
-        const overlap = selected.some(s => !(w.end <= s.start + 1.5 || w.start >= s.end - 1.5));
-        if (!overlap) selected.push(w);
-        if (selected.length >= count) break;
-      }
-      if (!selected.length) {
-        selected.push({ start: 0, end: dur, score: 8.5, energy: 0.7 });
-      }
-
-      const hookTemplates = [
-        { title: 'HOOK PEMBUKA PALING KUAT', kw: 'RETENSI 3 DETIK', reason: 'Bagian awal bernilai tinggi untuk menghentikan scroll penonton.' },
-        { title: 'MOMEN ENERGI TERTINGGI', kw: 'HIGHLIGHT UTAMA', reason: 'Puncak dinamika suara terkuat — cocok jadi klip utama Reels/Shorts.' },
-        { title: 'POIN INTI & SOLUSI CEPAT', kw: 'TIPS PRAKTIS', reason: 'Alur padat & langsung ke inti pembahasan untuk memicu save/share.' },
-        { title: 'INSIGHT PALING MENARIK', kw: 'FAKTA PENTING', reason: 'Segmen menonjol di tengah video dengan kontras ritme bicara kuat.' },
-        { title: 'KLIMAKS & KESIMPULAN', kw: 'ACTION STEP', reason: 'Penutup kuat yang mendorong interaksi dan komentar penonton.' },
-        { title: 'POTONGAN BONUS VIRAL', kw: 'SOROTAN CEPAT', reason: 'Klip tambahan yang relevan untuk jadwal posting harian.' },
-      ];
-
-      const lead = (baseScript || DEMO_SCRIPT).split('.')[0].trim();
-      return selected
-        .sort((a, b) => b.score - a.score)
-        .map((seg, idx) => {
-          const tpl = hookTemplates[idx % hookTemplates.length];
-          return {
-            id: idx + 1,
-            start: seg.start,
-            end: seg.end,
-            score: seg.score,
-            title: tpl.title,
-            kw: tpl.kw,
-            reason: peaks ? `${tpl.reason} (Analisis energi audio real: ${Math.round(seg.energy * 100)}%)` : tpl.reason,
-            script: baseScript || DEMO_SCRIPT,
-            caption: `${tpl.title.charAt(0) + tpl.title.slice(1).toLowerCase()} — ${lead}. #VideoPendek #ReelsIndonesia #TipsKonten`
-          };
-        });
-    }
-
-    async function buildSmartClips(useGemini = false) {
-      const dur = Math.max(4, state.duration);
-      const count = Number(document.getElementById('clipCountSelect')?.value || 4);
-      const targetLen = Number(document.getElementById('clipLenSelect')?.value || 30);
-      const script = document.getElementById('scriptInput').value.trim() || DEMO_SCRIPT;
-      const apiKey = getActiveApiKey();
-      const subtitleEl = document.getElementById('clipsSubtitle');
-
-      if (useGemini && apiKey) {
-        if (subtitleEl) subtitleEl.textContent = 'Gemini AI sedang memilih beberapa potongan viral & hook terbaik...';
-        try {
-          const prompt = `Kamu adalah editor Opus Clip profesional. Durasi video: ${dur.toFixed(1)} detik.
-Dari narasi/transkrip ini, pecah menjadi ${count} potongan klip pendek BERBEDA (tidak saling tumpang tindih, durasi masing-masing sekitar ${Math.min(targetLen, Math.max(5, Math.floor(dur / count)))} detik dalam rentang 0 sampai ${dur.toFixed(1)} detik).
-Kembalikan HANYA JSON valid:
-{"clips":[{"start":0,"end":12,"title":"JUDUL HOOK MAKS 6 KATA","score":9.4,"kw":"KATA KUNCI ILUSTRASI","reason":"Alasan viral singkat","script":"Cuplikan subtitle pendek untuk klip ini","caption":"Caption siap posting + 3 hashtag"}]}
-Narasi: ${script}`;
-          const res = await callGeminiJson(apiKey, prompt);
-          const aiClips = Array.isArray(res?.clips) ? res.clips : [];
-          if (aiClips.length) {
-            state.clips = aiClips.slice(0, count).map((c, idx) => {
-              const st = Math.max(0, Math.min(dur - 2, Number(c.start) || 0));
-              const en = Math.max(st + 2, Math.min(dur, Number(c.end) || Math.min(dur, st + targetLen)));
-              return {
-                id: idx + 1,
-                start: Number(st.toFixed(1)),
-                end: Number(en.toFixed(1)),
-                score: Number(Math.min(9.9, Math.max(7.0, Number(c.score) || 8.8)).toFixed(1)),
-                title: String(c.title || `KLIP VIRAL ${idx + 1}`).toUpperCase(),
-                kw: String(c.kw || 'POIN UTAMA').toUpperCase(),
-                reason: String(c.reason || 'Dipilih langsung oleh Gemini AI.'),
-                script: String(c.script || script),
-                caption: String(c.caption || '')
-              };
-            }).sort((a, b) => b.score - a.score);
-            if (subtitleEl) subtitleEl.textContent = `Gemini AI menemukan ${state.clips.length} potongan viral terbaik (urut skor tertinggi).`;
-            renderClipsGrid();
-            return;
-          }
-        } catch (err) {
-          showToast(`Gemini multi-klip gagal (${err.message}), memakai analisis energi audio.`, 'info');
-        }
-      }
-
-      state.clips = pickBestSegmentsFromAudio(dur, count, targetLen, state.audioPeaks, script);
-      if (subtitleEl) {
-        subtitleEl.textContent = state.audioPeaks
-          ? `${state.clips.length} potongan dipilih dari puncak energi audio asli video (urut skor viral).`
-          : `${state.clips.length} potongan siap dipakai — sambungkan API Key di tab AI Key untuk analisis hook Gemini.`;
-      }
-      renderClipsGrid();
-    }
-
-    function renderClipsGrid() {
-      const grid = document.getElementById('clipsGrid');
-      if (!state.clips.length) {
-        grid.innerHTML = `<div class="glass rounded-2xl p-6 text-xs text-slate-400 col-span-full">Belum ada rekomendasi klip. Klik <strong>Analisis Viral AI</strong>.</div>`;
-        return;
-      }
-      grid.innerHTML = state.clips.map((c, idx) => `
-        <article class="glass rounded-2xl p-4 flex flex-col gap-2.5 border border-line hover:border-purple-500/50 transition">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>
-              <h3 class="text-sm font-bold leading-snug">${c.title}</h3>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0">${c.score}/10</span>
-          </div>
-          <div class="text-[11px] font-mono text-amber-300">${fmtTime(c.start)} – ${fmtTime(c.end)} (${(c.end - c.start).toFixed(1)} dtk)</div>
-          <p class="text-xs text-slate-400 leading-relaxed">${c.reason}</p>
-          <div class="text-[11px] bg-surface rounded-lg p-2.5 border border-line text-slate-300 max-h-20 overflow-y-auto">${c.caption}</div>
-          <div class="flex flex-wrap gap-2 mt-auto pt-1">
-            <button data-use-clip="${c.id}" class="flex-1 py-2 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-bold">Edit di Studio</button>
-            <button data-export-clip="${c.id}" class="flex-1 py-2 px-2.5 rounded-lg grad-btn text-[11px] font-bold">Export MP4</button>
-            <button data-copy-clip="${c.id}" class="py-2 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold">Salin</button>
-          </div>
-        </article>
-      `).join('');
-
-      function applyClipToStudio(clip) {
-        state.trimStart = clip.start;
-        state.trimEnd = clip.end;
-        state.currentTime = clip.start;
-        state.hookTitle = clip.title;
-        state.illKeyword = clip.kw;
-        document.getElementById('hookTitleInput').value = clip.title;
-        document.getElementById('illKeywordInput').value = clip.kw;
-        if (clip.script) document.getElementById('scriptInput').value = clip.script;
-        state.words = tokenizeScript(document.getElementById('scriptInput').value, clip.start, clip.end);
-        if (state.mode === 'video') videoEl.currentTime = clip.start;
-        syncTrimBounds();
-        switchTab('studio');
-      }
-
-      grid.querySelectorAll('[data-use-clip]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const clip = state.clips.find(x => x.id === Number(btn.dataset.useClip));
-          if (!clip) return;
-          applyClipToStudio(clip);
-          showToast(`Klip "${clip.title}" dimuat ke Studio!`, 'success');
-        });
-      });
-
-      grid.querySelectorAll('[data-export-clip]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const clip = state.clips.find(x => x.id === Number(btn.dataset.exportClip));
-          if (!clip) return;
-          applyClipToStudio(clip);
-          setTimeout(() => startExport(), 250);
-        });
-      });
-
-      grid.querySelectorAll('[data-copy-clip]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const clip = state.clips.find(x => x.id === Number(btn.dataset.copyClip));
-          if (!clip) return;
-          copyToClipboard(clip.caption);
-          showToast('Caption disalin!', 'success');
-        });
-      });
-    }
-
-    function copyToClipboard(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-      } else {
-        fallbackCopy(text);
-      }
-    }
-    function fallbackCopy(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch {}
-      ta.remove();
-    }
-
-    // Export using MediaRecorder
-    let recorder = null;
-    let recordedChunks = [];
-
-    function startExport() {
-      if (state.isExporting) return;
-      if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
-        showToast('Browser ini belum mendukung export MediaRecorder.', 'error');
-        return;
-      }
-      state.isExporting = true;
-      recordedChunks = [];
-      document.getElementById('exportOverlay').classList.remove('hidden');
-      document.getElementById('downloadLink').classList.add('hidden');
-      document.getElementById('downloadLink').classList.remove('flex');
-      document.getElementById('btnExport').disabled = true;
-
-      const stream = canvas.captureStream(30);
-      if (state.mode === 'video') {
-        try {
-          const vStream = videoEl.captureStream ? videoEl.captureStream() : (videoEl.mozCaptureStream ? videoEl.mozCaptureStream() : null);
-          if (vStream) {
-            vStream.getAudioTracks().forEach(t => stream.addTrack(t));
-          }
-        } catch {}
-      }
-
-      // Prioritaskan format native MP4 (didukung Chrome 126+, Edge, & Safari)
-      const mp4Candidates = [
-        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-        'video/mp4;codecs=avc1,mp4a.40.2',
-        'video/mp4;codecs=h264,aac',
-        'video/mp4'
-      ];
-      const webmCandidates = [
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp8,opus',
-        'video/webm'
-      ];
-      let chosenMime = '';
-      let isMp4 = false;
-      for (const c of mp4Candidates) {
-        if (MediaRecorder.isTypeSupported(c)) {
-          chosenMime = c;
-          isMp4 = true;
-          break;
-        }
-      }
-      if (!chosenMime) {
-        for (const c of webmCandidates) {
-          if (MediaRecorder.isTypeSupported(c)) {
-            chosenMime = c;
-            break;
-          }
-        }
-      }
-
-      try {
-        recorder = chosenMime
-          ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 })
-          : new MediaRecorder(stream);
-      } catch (e) {
-        isMp4 = false;
-        recorder = new MediaRecorder(stream);
-      }
-
-      const finalType = isMp4 ? 'video/mp4' : (chosenMime.startsWith('video/webm') ? 'video/webm' : 'video/mp4');
-      const finalExt = isMp4 ? 'mp4' : 'webm';
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(recordedChunks, { type: finalType });
-        const url = URL.createObjectURL(blob);
-        const dl = document.getElementById('downloadLink');
-        dl.href = url;
-        dl.download = `opus-klip-${Date.now()}.${finalExt}`;
-        dl.classList.remove('hidden');
-        dl.classList.add('flex');
-        document.getElementById('exportOverlay').classList.add('hidden');
-        document.getElementById('btnExport').disabled = false;
-        state.isExporting = false;
-        state.playing = false;
-        if (state.mode === 'video') videoEl.pause();
-        syncPlayIcon();
-        if (isMp4) {
-          showToast('Video MP4 siap! Klik "Simpan Video".', 'success');
-        } else {
-          showToast('Browser ini belum mendukung rekaman MP4 langsung, disimpan sebagai .webm.', 'info');
-        }
-      };
-
-      state.currentTime = state.trimStart;
-      if (state.mode === 'video') {
-        videoEl.currentTime = state.trimStart;
-        videoEl.play().catch(() => {});
-      }
-      state.playing = true;
-      syncPlayIcon();
-      recorder.start(200);
-    }
-
-    function finishExport() {
-      if (recorder && recorder.state !== 'inactive') {
-        recorder.stop();
-      }
-    }
-
-    // Optional Gemini API Hook & Caption Generator
     function getActiveApiKey() {
-      const inputVal = (document.getElementById('apiKeyInput')?.value || '').trim();
-      return (inputVal || state.apiKey || safeGet('opus_gemini_key') || '').trim();
+      const iv = (document.getElementById('apiKeyInput')?.value || '').trim();
+      return (iv || state.apiKey || safeGet('opus_gemini_key') || '').trim();
     }
 
     function setApiStatus(msg, ok) {
       const box = document.getElementById('apiStatusBox');
-      if (!box) return;
       box.classList.remove('hidden');
       box.className = ok
         ? 'rounded-xl p-3 text-xs border leading-relaxed bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
@@ -1158,198 +887,417 @@ Narasi: ${script}`;
       if (!res.ok) {
         let detail = `HTTP ${res.status}`;
         try {
-          const errJson = await res.json();
-          if (errJson?.error?.message) detail = `${errJson.error.message} (HTTP ${res.status})`;
+          const ej = await res.json();
+          if (ej?.error?.message) detail = `${ej.error.message} (HTTP ${res.status})`;
         } catch {}
         throw new Error(detail);
       }
       const data = await res.json();
       const raw = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
-      if (!raw) throw new Error('Respons kosong dari Gemini.');
       return JSON.parse(raw);
     }
 
     async function testGeminiConnection() {
       const apiKey = getActiveApiKey();
-      if (!apiKey) {
-        setApiStatus('Masukkan Gemini API Key terlebih dahulu (diawali AIza...).', false);
-        return;
-      }
-      state.apiKey = apiKey;
-      safeSet('opus_gemini_key', apiKey);
-      setApiStatus('Menguji koneksi ke Gemini API...', true);
+      if (!apiKey) { setApiStatus('Masukkan Gemini API Key terlebih dahulu.', false); return; }
+      state.apiKey = apiKey; safeSet('opus_gemini_key', apiKey);
+      setApiStatus('Menguji koneksi ke gemini-3.5-flash-lite...', true);
       try {
         await callGeminiJson(apiKey, 'Balas JSON persis: {"status":"ok"}');
-        setApiStatus('Terhubung! Gemini API Key aktif dan siap dipakai.', true);
-        showToast('Koneksi Gemini API berhasil!', 'success');
+        setApiStatus('Terhubung! Gemini API aktif dan siap memecah video 2 jam menjadi hingga 30 klip viral.', true);
+        showToast('Koneksi Gemini AI berhasil!', 'success');
       } catch (err) {
-        const hint = err.message === 'Failed to fetch'
-          ? 'Permintaan diblokir oleh koneksi browser atau pratinjau halaman. Coba unduh file HTML ini lalu buka langsung di Chrome/Edge.'
-          : err.message;
-        setApiStatus(`Gagal terhubung: ${hint}`, false);
-        showToast(`Gagal koneksi Gemini: ${err.message}`, 'error');
+        setApiStatus(`Gagal terhubung: ${err.message}`, false);
+        showToast(`Gagal koneksi: ${err.message}`, 'error');
       }
     }
 
-    async function generateWithGemini() {
+    async function generateHookCaptionAI() {
       const apiKey = getActiveApiKey();
       const script = document.getElementById('scriptInput').value.trim();
-      if (!apiKey) {
-        switchTab('settings');
-        showToast('Masukkan Gemini API Key dulu di tab AI Key.', 'info');
-        return;
-      }
-      if (!script) {
-        showToast('Isi teks narasi video terlebih dahulu.', 'error');
-        return;
-      }
-
-      showToast('Menghubungi Gemini AI...', 'info');
+      if (!apiKey) { switchTab('settings'); showToast('Isi API Key dulu di tab AI Key.', 'info'); return; }
+      if (!script) { showToast('Isi teks subtitle terlebih dahulu.', 'error'); return; }
+      setGlobalProgress(true, 40, 'Membuat Hook & Caption AI...', 'Mengirim transkrip klip aktif ke Gemini.');
       try {
-        const prompt = `Dari narasi video berikut, buatkan JSON valid tanpa markdown: {"hook":"JUDUL HOOK MAKS 6 KATA","keyword":"KATA KUNCI ILUSTRASI MAKS 3 KATA","caption":"Caption pendek siap posting beserta 3 hashtag"}. Narasi: ${script}`;
-        const parsed = await callGeminiJson(apiKey, prompt);
-        if (parsed.hook) {
-          state.hookTitle = parsed.hook;
-          document.getElementById('hookTitleInput').value = parsed.hook;
-        }
-        if (parsed.keyword) {
-          state.illKeyword = parsed.keyword;
-          document.getElementById('illKeywordInput').value = parsed.keyword;
-        }
-        if (parsed.caption) {
-          copyToClipboard(parsed.caption);
-        }
-        showToast('Hook, ilustrasi & caption AI berhasil diterapkan!', 'success');
+        const res = await callGeminiJson(apiKey, `Buat JSON valid: {"hook":"JUDUL HOOK MAKS 6 KATA","keyword":"KATA KUNCI MAKS 3 KATA","caption":"Caption pendek + 3 hashtag"}. Narasi: ${script}`);
+        if (res.hook) { state.hookTitle = res.hook; document.getElementById('hookTitleInput').value = res.hook; }
+        if (res.keyword) { state.illKeyword = res.keyword; document.getElementById('illKeywordInput').value = res.keyword; }
+        if (res.caption) copyToClipboard(res.caption);
+        setGlobalProgress(true, 100, 'Hook & Caption AI siap!', 'Caption sudah otomatis disalin.');
+        setTimeout(() => setGlobalProgress(false), 1800);
+        showToast('Hook, ilustrasi & caption AI diterapkan!', 'success');
       } catch (err) {
-        const hint = err.message === 'Failed to fetch'
-          ? 'Koneksi diblokir di mode pratinjau — buka file langsung di Chrome/Edge atau cek koneksi.'
-          : err.message;
-        showToast(`Gagal Gemini API: ${hint}`, 'error');
+        setGlobalProgress(false);
+        showToast(`Gagal Gemini AI: ${err.message}`, 'error');
       }
     }
 
-    // Tab switching
+    // Smart multi-clip analyzer for up to 2 hours & 30 clips
+    async function buildSmartClips() {
+      const dur = Math.max(4, state.duration);
+      const targetCount = Number(document.getElementById('clipCountSelect').value || 30);
+      const targetLen = Number(document.getElementById('clipLenSelect').value || 45);
+      const apiKey = getActiveApiKey();
+      const hasSrt = state.srtCues.length > 0;
+      const scriptText = document.getElementById('scriptInput').value.trim();
+
+      setGlobalProgress(true, 10, 'Memulai analisis multi-klip...', `Target: ${targetCount} klip (±${targetLen} dtk) dari video ${fmtTime(dur)}`);
+
+      let results = [];
+
+      // Path A: REAL SRT/VTT Transcript + Gemini Chunking (best accuracy for 2-hour video!)
+      if (hasSrt && apiKey) {
+        const chunkSizeSec = Math.max(300, Math.ceil(dur / Math.min(8, Math.max(1, Math.ceil(dur / 900)))));
+        const totalChunks = Math.max(1, Math.ceil(dur / chunkSizeSec));
+        const perChunk = Math.max(2, Math.ceil(targetCount / totalChunks));
+
+        for (let ci = 0; ci < totalChunks; ci++) {
+          const cStart = ci * chunkSizeSec;
+          const cEnd = Math.min(dur, (ci + 1) * chunkSizeSec);
+          const pct = 15 + Math.round((ci / totalChunks) * 75);
+          setGlobalProgress(true, pct, `Gemini AI menganalisis bagian ${ci + 1}/${totalChunks}...`, `Rentang ${fmtTime(cStart)} – ${fmtTime(cEnd)}`);
+
+          const cuesInChunk = state.srtCues.filter(c => c.end >= cStart && c.start <= cEnd);
+          if (!cuesInChunk.length) continue;
+
+          const compactTranscript = cuesInChunk
+            .map(c => `[${c.start.toFixed(1)}s] ${c.text}`)
+            .join('\n')
+            .slice(0, 14000);
+
+          try {
+            const prompt = `Kamu adalah editor Opus Clip ahli. Dari potongan transkrip timestamp berikut, pilih ${perChunk} klip PALING VIRAL (berisi hook kuat, tips, opini tajam, cerita seru, atau angka penting) masing-masing durasi ~${targetLen} detik.
+Kembalikan HANYA JSON valid:
+{"clips":[{"start":12.0,"end":55.0,"title":"JUDUL HOOK MAKS 6 KATA","score":9.3,"kw":"KATA KUNCI","reason":"Alasan viral singkat","caption":"Caption pendek + 3 hashtag"}]}
+TRANSKRIP:
+${compactTranscript}`;
+            const json = await callGeminiJson(apiKey, prompt);
+            const arr = Array.isArray(json?.clips) ? json.clips : [];
+            for (const item of arr) {
+              const st = Math.max(0, Math.min(dur - 2, Number(item.start) || cStart));
+              const en = Math.max(st + 3, Math.min(dur, Number(item.end) || Math.min(dur, st + targetLen)));
+              const exactScript = state.srtCues
+                .filter(q => q.end >= st && q.start <= en)
+                .map(q => q.text).join(' ');
+              results.push({
+                start: Number(st.toFixed(1)),
+                end: Number(en.toFixed(1)),
+                score: Number(Math.min(9.9, Math.max(7.2, Number(item.score) || 8.8)).toFixed(1)),
+                title: String(item.title || 'HOOK VIRAL').toUpperCase(),
+                kw: String(item.kw || 'POIN UTAMA').toUpperCase(),
+                reason: String(item.reason || 'Dipilih dari transkrip asli oleh Gemini AI.'),
+                script: exactScript || scriptText,
+                caption: String(item.caption || ''),
+              });
+            }
+          } catch (err) {
+            showToast(`Bagian ${ci + 1} gagal (${err.message}), lanjut ke bagian berikutnya.`, 'info');
+          }
+        }
+      }
+
+      // Path B: Heuristic segmentation using SRT hook keywords or evenly spread viral windows
+      if (!results.length) {
+        setGlobalProgress(true, 60, 'Menghitung skor hook & menyusun potongan...', hasSrt ? 'Memakai transkrip SRT lokal.' : 'Membagi video berdasarkan durasi & ritme.');
+        const hookWords = /\b(rahasia|jangan|cara|tips|trik|kenapa|mengapa|wajib|penting|kesalahan|ternyata|fakta|murah|gratis|cepat|mudah|untung|rugi|bahaya|solusi|masalah|\d+|why|how|secret|never|stop)\b/gi;
+        const step = Math.max(targetLen * 0.85, (dur - Math.min(targetLen, dur)) / Math.max(1, targetCount));
+
+        for (let i = 0; i < targetCount; i++) {
+          const st = Math.min(Math.max(0, dur - Math.min(targetLen, dur)), i * step);
+          const en = Math.min(dur, st + Math.min(targetLen, dur));
+          const cuesHere = hasSrt ? state.srtCues.filter(q => q.end >= st && q.start <= en) : [];
+          const txt = cuesHere.map(q => q.text).join(' ').trim();
+          const hits = (txt.match(hookWords) || []).length;
+          const baseScore = hasSrt ? 7.6 + Math.min(2.1, hits * 0.35) : 8.0 + ((i === 0 ? 1.2 : 0) + Math.sin(i * 1.1) * 0.6);
+          const score = Number(Math.min(9.7, Math.max(7.2, baseScore)).toFixed(1));
+          const autoTitle = txt ? txt.split(/\s+/).slice(0, 6).join(' ').toUpperCase() : `POTONGAN VIRAL #${i + 1}`;
+          results.push({
+            start: Number(st.toFixed(1)),
+            end: Number(en.toFixed(1)),
+            score,
+            title: autoTitle,
+            kw: txt ? (txt.match(hookWords)?.[0] || 'HIGHLIGHT').toUpperCase() : 'SOROTAN UTAMA',
+            reason: hasSrt
+              ? `Terdeteksi ${hits} kata pemicu hook dari file subtitle asli.`
+              : `Potongan #${i + 1} dibagi otomatis — import .SRT/.VTT untuk teks 100% sesuai.`,
+            script: txt || scriptText || DEMO_SCRIPT,
+            caption: `${autoTitle.charAt(0) + autoTitle.slice(1).toLowerCase()} #VideoPendek #ReelsIndonesia #Shorts`
+          });
+          if (en >= dur && dur < targetLen * targetCount * 0.6) break;
+        }
+      }
+
+      results.sort((a, b) => b.score - a.score);
+      state.clips = results.slice(0, targetCount).map((c, idx) => ({ id: idx + 1, ...c }));
+      document.getElementById('clipCountBadge').textContent = String(state.clips.length);
+      document.getElementById('clipsSubtitle').textContent = `Berhasil membuat ${state.clips.length} potongan dari video ${fmtTime(dur)}${hasSrt ? ' (subtitle akurat dari SRT/VTT)' : ''}.`;
+
+      setGlobalProgress(true, 100, `Selesai! ${state.clips.length} klip viral siap dipilih.`, 'Klik tab Klip AI untuk melihat, mengedit, atau export MP4.');
+      setTimeout(() => setGlobalProgress(false), 2600);
+      renderClipsGrid();
+    }
+
+    function renderClipsGrid() {
+      const grid = document.getElementById('clipsGrid');
+      const query = (document.getElementById('clipSearchInput')?.value || '').toLowerCase().trim();
+      const filtered = state.clips.filter(c => !query || c.title.toLowerCase().includes(query) || (c.script || '').toLowerCase().includes(query));
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="glass rounded-2xl p-6 text-xs text-slate-400 col-span-full">Belum ada klip yang cocok. Klik <strong>Pecah Jadi Banyak Klip AI</strong> di tab Studio.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((c, idx) => `
+        <article class="glass rounded-2xl p-4 flex flex-col gap-2 border border-line hover:border-purple-500/50 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-1">KLIP #${idx + 1}</span>
+              <h3 class="text-sm font-bold leading-snug line-clamp-2">${c.title}</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0">${c.score}/10</span>
+          </div>
+          <div class="text-[11px] font-mono text-amber-300">${fmtTime(c.start)} – ${fmtTime(c.end)} (${(c.end - c.start).toFixed(0)} dtk)</div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">${c.reason}</p>
+          <div class="text-[11px] bg-surface rounded-lg p-2 border border-line text-slate-300 max-h-16 overflow-y-auto">${c.script || c.caption}</div>
+          <div class="flex gap-1.5 mt-auto pt-1">
+            <button data-use-clip="${c.id}" class="flex-1 py-2 px-2 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-bold">Edit</button>
+            <button data-export-clip="${c.id}" class="flex-1 py-2 px-2 rounded-lg grad-btn text-[11px] font-bold">Export MP4</button>
+            <button data-copy-clip="${c.id}" class="py-2 px-2.5 rounded-lg bg-surface hover:bg-panel border border-line text-[11px] font-semibold">Salin</button>
+          </div>
+        </article>
+      `).join('');
+
+      const applyClip = (clip) => {
+        state.trimStart = clip.start;
+        state.trimEnd = clip.end;
+        state.currentTime = clip.start;
+        state.hookTitle = clip.title;
+        state.illKeyword = clip.kw;
+        document.getElementById('hookTitleInput').value = clip.title;
+        document.getElementById('illKeywordInput').value = clip.kw;
+        document.getElementById('scriptInput').value = clip.script || '';
+
+        if (state.srtCues.length) {
+          state.words = buildWordsFromCues(state.srtCues, clip.start, clip.end);
+        } else {
+          state.words = tokenizeScript(clip.script || DEMO_SCRIPT, clip.start, clip.end);
+        }
+        if (state.mode === 'video') videoEl.currentTime = clip.start;
+        syncTrimBounds();
+        switchTab('studio');
+      };
+
+      grid.querySelectorAll('[data-use-clip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const clip = state.clips.find(x => x.id === Number(btn.dataset.useClip));
+          if (!clip) return;
+          applyClip(clip);
+          showToast(`Klip #${clip.id} dimuat dengan subtitle & Auto Face Follow.`, 'success');
+        });
+      });
+
+      grid.querySelectorAll('[data-export-clip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const clip = state.clips.find(x => x.id === Number(btn.dataset.exportClip));
+          if (!clip) return;
+          applyClip(clip);
+          setTimeout(() => startExport(), 280);
+        });
+      });
+
+      grid.querySelectorAll('[data-copy-clip]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const clip = state.clips.find(x => x.id === Number(btn.dataset.copyClip));
+          if (!clip) return;
+          copyToClipboard(clip.caption || clip.title);
+          showToast('Caption disalin!', 'success');
+        });
+      });
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch {} ta.remove();
+    }
+
+    let recorder = null, recordedChunks = [];
+    function startExport() {
+      if (state.isExporting) return;
+      if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+        showToast('Browser belum mendukung MediaRecorder.', 'error'); return;
+      }
+      state.isExporting = true; recordedChunks = [];
+      document.getElementById('exportOverlay').classList.remove('hidden');
+      document.getElementById('downloadLink').classList.add('hidden');
+      document.getElementById('downloadLink').classList.remove('flex');
+      document.getElementById('btnExport').disabled = true;
+
+      const stream = canvas.captureStream(30);
+      if (state.mode === 'video') {
+        try {
+          const vStream = videoEl.captureStream ? videoEl.captureStream() : (videoEl.mozCaptureStream ? videoEl.mozCaptureStream() : null);
+          if (vStream) vStream.getAudioTracks().forEach(t => stream.addTrack(t));
+        } catch {}
+      }
+
+      const mp4Candidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=h264,aac', 'video/mp4'];
+      const webmCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      let chosenMime = '', isMp4 = false;
+      for (const c of mp4Candidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; isMp4 = true; break; } }
+      if (!chosenMime) { for (const c of webmCandidates) { if (MediaRecorder.isTypeSupported(c)) { chosenMime = c; break; } } }
+
+      try {
+        recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
+      } catch {
+        isMp4 = false; recorder = new MediaRecorder(stream);
+      }
+      const finalType = isMp4 ? 'video/mp4' : 'video/webm';
+      const finalExt = isMp4 ? 'mp4' : 'webm';
+
+      recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: finalType });
+        const dl = document.getElementById('downloadLink');
+        dl.href = URL.createObjectURL(blob);
+        dl.download = `opus-klip-${Date.now()}.${finalExt}`;
+        dl.classList.remove('hidden'); dl.classList.add('flex');
+        document.getElementById('exportOverlay').classList.add('hidden');
+        document.getElementById('btnExport').disabled = false;
+        state.isExporting = false; state.playing = false;
+        if (state.mode === 'video') videoEl.pause();
+        syncPlayIcon();
+        showToast(isMp4 ? 'Video MP4 siap disimpan!' : 'Browser menyimpan sebagai .webm.', 'success');
+      };
+
+      state.currentTime = state.trimStart;
+      if (state.mode === 'video') { videoEl.currentTime = state.trimStart; videoEl.play().catch(() => {}); }
+      state.playing = true; syncPlayIcon();
+      recorder.start(200);
+    }
+    function finishExport() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+
     function switchTab(name) {
       document.querySelectorAll('#view-studio, #view-clips, #view-settings').forEach(el => el.classList.add('hidden'));
       document.getElementById(`view-${name}`).classList.remove('hidden');
       document.querySelectorAll('.nav-tab').forEach(btn => {
-        const active = btn.dataset.tab === name;
-        btn.className = active
+        btn.className = btn.dataset.tab === name
           ? 'nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white transition'
           : 'nav-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
       });
     }
 
-    // Load user video file
     function loadVideoFile(file) {
       if (!file) return;
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      setGlobalProgress(true, 25, `Memuat video lokal (${sizeMb} MB)...`, 'Streaming langsung dari penyimpanan komputermu — aman untuk durasi 2 jam.');
       if (state.activeVideoUrl) URL.revokeObjectURL(state.activeVideoUrl);
       const url = URL.createObjectURL(file);
       state.activeVideoUrl = url;
       videoEl.src = url;
       videoEl.onloadedmetadata = async () => {
         state.mode = 'video';
-        state.activeFile = file;
         state.duration = Math.max(1, videoEl.duration || 12);
         state.trimStart = 0;
-        state.trimEnd = Math.min(state.duration, 30);
+        state.trimEnd = Math.min(state.duration, 45);
         state.currentTime = 0;
         state.playing = false;
-        document.getElementById('sourceBadge').textContent = file.name.slice(0, 22);
+        state.prevFrameData = null;
+        document.getElementById('sourceBadge').textContent = `${fmtTime(state.duration)} • ${sizeMb}MB`;
         document.getElementById('sourceBadge').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-        state.words = tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
-        syncTrimBounds();
-        syncPlayIcon();
-        showToast(`Video dimuat — menganalisis potongan viral...`, 'info');
-        state.audioPeaks = await analyzeVideoAudioEnergy(file);
-        await buildSmartClips(Boolean(getActiveApiKey()));
-        showToast(`${state.clips.length} klip viral siap dipilih di tab Klip AI!`, 'success');
+        syncTrimBounds(); syncPlayIcon();
+        setGlobalProgress(true, 100, 'Video berhasil dimuat (100%)!', `Durasi ${fmtTime(state.duration)}. Klik "Pecah Jadi Banyak Klip AI" atau import file .SRT terlebih dahulu.`);
+        setTimeout(() => setGlobalProgress(false), 3200);
+        showToast(`Video ${fmtTime(state.duration)} siap diproses!`, 'success');
+      };
+      videoEl.onerror = () => {
+        setGlobalProgress(false);
+        showToast('Format video tidak didukung browser. Gunakan .MP4 (H.264) atau .WebM.', 'error');
       };
     }
 
-    // Init event listeners
-    document.querySelectorAll('.nav-tab').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    // Event bindings
+    document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+    const dz = document.getElementById('dropZone');
+    const vi = document.getElementById('videoInput');
+    dz.addEventListener('click', () => vi.click());
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('border-purple-500'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('border-purple-500'));
+    dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('border-purple-500'); if (e.dataTransfer.files[0]) loadVideoFile(e.dataTransfer.files[0]); });
+    vi.addEventListener('change', e => { if (e.target.files[0]) loadVideoFile(e.target.files[0]); });
+
+    document.getElementById('btnYtCheck').addEventListener('click', () => {
+      const url = document.getElementById('ytInput').value.trim();
+      if (!url) { showToast('Tempel link YouTube terlebih dahulu.', 'info'); return; }
+      showToast('Browser tidak bisa mengunduh YouTube langsung (batasan keamanan). Unduh MP4 + .SRT dari YouTube Studio lalu seret ke sini untuk hasil akurat 2 jam.', 'info');
     });
 
-    const dropZone = document.getElementById('dropZone');
-    const videoInput = document.getElementById('videoInput');
-    dropZone.addEventListener('click', () => videoInput.click());
-    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-purple-500'); });
-    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-purple-500'));
-    dropZone.addEventListener('drop', e => {
-      e.preventDefault();
-      dropZone.classList.remove('border-purple-500');
-      if (e.dataTransfer.files[0]) loadVideoFile(e.dataTransfer.files[0]);
+    document.getElementById('srtInput').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const raw = await f.text();
+      const cues = parseSRT(raw);
+      if (cues.length) {
+        state.srtCues = cues;
+        document.getElementById('srtStatus').innerHTML = `<span class="text-emerald-300 font-semibold">Berhasil import ${cues.length} baris subtitle asli dari ${f.name}.</span>`;
+        state.words = buildWordsFromCues(cues, state.trimStart, state.trimEnd);
+        document.getElementById('scriptInput').value = cues.filter(q => q.end >= state.trimStart && q.start <= state.trimEnd).map(q => q.text).join(' ');
+        showToast(`${cues.length} baris subtitle akurat berhasil dimuat!`, 'success');
+      } else {
+        document.getElementById('scriptInput').value = raw.slice(0, 6000);
+        document.getElementById('srtStatus').textContent = `Teks dimuat dari ${f.name} (tanpa timestamp .SRT).`;
+        showToast('File teks dimuat.', 'info');
+      }
     });
-    videoInput.addEventListener('change', e => { if (e.target.files[0]) loadVideoFile(e.target.files[0]); });
 
     document.getElementById('btnDemoMode').addEventListener('click', () => {
-      state.mode = 'demo';
-      state.duration = 12;
-      state.trimStart = 0;
-      state.trimEnd = 12;
-      state.currentTime = 0;
-      state.playing = false;
-      videoEl.pause();
-      document.getElementById('sourceBadge').textContent = 'Mode Demo Aktif';
-      document.getElementById('sourceBadge').className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30';
+      state.mode = 'demo'; state.duration = 12; state.trimStart = 0; state.trimEnd = 12; state.currentTime = 0; state.playing = false;
+      state.srtCues = []; videoEl.pause();
+      document.getElementById('sourceBadge').textContent = 'Demo Aktif';
       document.getElementById('scriptInput').value = DEMO_SCRIPT;
       state.words = tokenizeScript(DEMO_SCRIPT, 0, 12);
-      syncTrimBounds();
-      syncPlayIcon();
-      buildSmartClips();
+      syncTrimBounds(); syncPlayIcon();
       showToast('Kembali ke Mode Demo.', 'info');
     });
 
-    document.getElementById('btnAnalyzeClips').addEventListener('click', async () => {
-      switchTab('clips');
-      await buildSmartClips(true);
-      showToast(`${state.clips.length} potongan klip viral siap dipilih!`, 'success');
-    });
-    document.getElementById('btnReanalyze').addEventListener('click', async () => {
-      await buildSmartClips(true);
-      showToast(`${state.clips.length} klip berhasil dianalisis ulang!`, 'success');
-    });
+    document.getElementById('btnAnalyzeClips').addEventListener('click', async () => { await buildSmartClips(); switchTab('clips'); });
+    document.getElementById('btnReanalyze').addEventListener('click', async () => { await buildSmartClips(); });
+    document.getElementById('clipSearchInput').addEventListener('input', renderClipsGrid);
 
     document.getElementById('btnAutoTiming').addEventListener('click', () => {
-      state.words = tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
-      showToast(`${state.words.length} kata disinkronkan ke durasi klip.`, 'success');
+      state.words = state.srtCues.length
+        ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd)
+        : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+      showToast(`${state.words.length} kata disinkronkan!`, 'success');
     });
-    document.getElementById('btnPresetDemo').addEventListener('click', () => {
-      document.getElementById('scriptInput').value = DEMO_SCRIPT;
-      state.words = tokenizeScript(DEMO_SCRIPT, state.trimStart, state.trimEnd);
-      showToast('Contoh teks hook dimasukkan.', 'info');
-    });
-    document.getElementById('btnGeminiTranscribe').addEventListener('click', generateWithGemini);
+    document.getElementById('btnGeminiTranscribe').addEventListener('click', generateHookCaptionAI);
 
     document.querySelectorAll('.preset-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('preset-active'));
-        btn.classList.add('preset-active');
-        state.preset = btn.dataset.preset;
+        btn.classList.add('preset-active'); state.preset = btn.dataset.preset;
       });
     });
 
     document.getElementById('framingSelect').addEventListener('change', e => state.framing = e.target.value);
     document.getElementById('subPosSelect').addEventListener('change', e => state.subPos = e.target.value);
+    document.getElementById('faceZoomSlider').addEventListener('input', e => {
+      state.faceZoom = Number(e.target.value);
+      document.getElementById('zoomVal').textContent = `${state.faceZoom.toFixed(2)}×`;
+    });
+    document.getElementById('manualPanSlider').addEventListener('input', e => {
+      state.manualPan = Number(e.target.value);
+      document.getElementById('panVal').textContent = Math.abs(state.manualPan) < 0.03 ? 'Auto' : (state.manualPan > 0 ? `+${Math.round(state.manualPan * 100)}%` : `${Math.round(state.manualPan * 100)}%`);
+    });
     document.getElementById('hookTitleInput').addEventListener('input', e => state.hookTitle = e.target.value);
     document.getElementById('illKeywordInput').addEventListener('input', e => state.illKeyword = e.target.value);
     document.getElementById('chkHook').addEventListener('change', e => state.showHook = e.target.checked);
     document.getElementById('chkIll').addEventListener('change', e => state.showIll = e.target.checked);
     document.getElementById('chkProgress').addEventListener('change', e => state.showProgress = e.target.checked);
-
-    document.getElementById('illInput').addEventListener('change', e => {
-      const f = e.target.files[0];
-      if (!f) return;
-      const img = new Image();
-      img.onload = () => {
-        state.customIllImg = img;
-        document.getElementById('illFileLabel').textContent = f.name;
-        showToast('Gambar ilustrasi ditambahkan!', 'success');
-      };
-      img.src = URL.createObjectURL(f);
-    });
+    document.getElementById('chkFaceBox').addEventListener('change', e => state.showFaceBox = e.target.checked);
 
     document.getElementById('btnPlayPause').addEventListener('click', togglePlay);
     document.getElementById('btnRestart').addEventListener('click', () => {
@@ -1358,39 +1306,33 @@ Narasi: ${script}`;
       document.getElementById('seekSlider').value = state.trimStart;
     });
     document.getElementById('seekSlider').addEventListener('input', e => {
-      const v = Number(e.target.value);
-      state.currentTime = v;
+      const v = Number(e.target.value); state.currentTime = v;
       if (state.mode === 'video') videoEl.currentTime = v;
     });
-
     document.getElementById('trimStart').addEventListener('input', e => {
       state.trimStart = Math.min(Number(e.target.value), state.trimEnd - 1);
       e.target.value = state.trimStart;
-      document.getElementById('trimStartLabel').textContent = `${state.trimStart.toFixed(1)}s`;
-      state.words = tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+      document.getElementById('trimStartLabel').textContent = fmtTime(state.trimStart);
+      state.words = state.srtCues.length ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd) : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
     });
     document.getElementById('trimEnd').addEventListener('input', e => {
       state.trimEnd = Math.max(Number(e.target.value), state.trimStart + 1);
       e.target.value = state.trimEnd;
-      document.getElementById('trimEndLabel').textContent = `${state.trimEnd.toFixed(1)}s`;
-      state.words = tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
+      document.getElementById('trimEndLabel').textContent = fmtTime(state.trimEnd);
+      state.words = state.srtCues.length ? buildWordsFromCues(state.srtCues, state.trimStart, state.trimEnd) : tokenizeScript(document.getElementById('scriptInput').value, state.trimStart, state.trimEnd);
     });
-
     document.getElementById('btnExport').addEventListener('click', startExport);
 
-    // Settings
     document.getElementById('apiKeyInput').value = state.apiKey;
     document.getElementById('btnSaveKey').addEventListener('click', () => {
       const k = document.getElementById('apiKeyInput').value.trim();
-      state.apiKey = k;
-      safeSet('opus_gemini_key', k);
-      setApiStatus(k ? 'API Key tersimpan untuk sesi ini. Klik Test Koneksi untuk memastikan aktif.' : 'API Key kosong.', Boolean(k));
-      showToast('Gemini API Key tersimpan!', 'success');
+      state.apiKey = k; safeSet('opus_gemini_key', k);
+      setApiStatus(k ? 'API Key tersimpan. Klik Test Koneksi.' : 'API Key kosong.', Boolean(k));
+      showToast('API Key tersimpan!', 'success');
     });
     document.getElementById('btnTestKey').addEventListener('click', testGeminiConnection);
     document.getElementById('btnClearKey').addEventListener('click', () => {
-      state.apiKey = '';
-      safeSet('opus_gemini_key', '');
+      state.apiKey = ''; safeSet('opus_gemini_key', '');
       document.getElementById('apiKeyInput').value = '';
       document.getElementById('apiStatusBox').classList.add('hidden');
       showToast('API Key dihapus.', 'info');
@@ -1400,7 +1342,6 @@ Narasi: ${script}`;
     document.getElementById('scriptInput').value = DEMO_SCRIPT;
     state.words = tokenizeScript(DEMO_SCRIPT, 0, 12);
     syncTrimBounds();
-    buildSmartClips();
     lucide.createIcons();
     state.rafId = requestAnimationFrame(loop);
   </script>
